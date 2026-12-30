@@ -12,6 +12,7 @@ import pl.nauka.material.SetParser;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -282,7 +283,7 @@ public class PaczkaService {
                 Matcher mz = WPIS_ZESTAW.matcher(nazwa), mo = WPIS_OBRAZ.matcher(nazwa);
                 boolean jestObszary = WPIS_OBSZARY.matcher(nazwa).matches();
                 if (!mz.matches() && !mo.matches() && !jestObszary) {
-                    if (!nazwa.endsWith("README.md") && !nazwa.contains("/.") && !nazwa.startsWith(".")) {
+                    if (!nazwa.endsWith("README.md") && !nazwa.endsWith(RAPORT) && !nazwa.contains("/.") && !nazwa.startsWith(".")) {
                         bledy.add(new Walidator.Uwaga(null, null, "nieznany plik w paczce: " + nazwa));
                     }
                     continue;
@@ -335,40 +336,184 @@ public class PaczkaService {
 
     // ---------------------------------------------------------------- eksport
 
+    /**
+     * R-113: zakres eksportu. Puste listy obszarów, tematów i zestawów = cały materiał; niepuste się sumują
+     * (zestaw należy do zakresu, gdy pasuje do którejkolwiek). Filtr zawęża do zestawów z choć jednym pasującym
+     * pytaniem — zestaw zawsze idzie w całości, żeby ponowny import nie uznał pominiętych pytań za usunięte.
+     */
+    public record Zakres(Set<String> obszary, Set<String> tematy, Set<String> zestawy, String filtr, boolean obrazki) {
+        public static final Set<String> FILTRY = Set.of("zgloszone", "slabe", "bez-wyjasnienia", "bez-trudnosci");
+
+        public Zakres {
+            obszary = obszary == null ? Set.of() : Set.copyOf(obszary);
+            tematy = tematy == null ? Set.of() : Set.copyOf(tematy);
+            zestawy = zestawy == null ? Set.of() : Set.copyOf(zestawy);
+            filtr = filtr == null || filtr.isBlank() ? null : filtr.trim();
+            if (filtr != null && !FILTRY.contains(filtr)) {
+                throw new IllegalArgumentException("Filtr: " + String.join(", ", FILTRY.stream().sorted().toList()));
+            }
+        }
+
+        public static Zakres calosc() {
+            return new Zakres(Set.of(), Set.of(), Set.of(), null, true);
+        }
+
+        boolean wszystko() {
+            return obszary.isEmpty() && tematy.isEmpty() && zestawy.isEmpty();
+        }
+    }
+
+    /** „Słabe” pytanie: co najmniej tyle odpowiedzi i skuteczność poniżej progu (R-113). */
+    static final int SLABE_MIN_ODPOWIEDZI = 5;
+    static final double SLABE_PROG = 0.6;
+
+    /** Statystyka pytania do raport.json — zbiorczo ze wszystkich uczniów, bez danych konkretnego ucznia. */
+    record Statystyka(int odpowiedzi, int dobrze) {}
+
+    public record ZgloszenieRaport(String powod, String komentarz, String stan) {}
+
+    public record PytanieRaport(String zestaw, String id, int odpowiedzi, int dobrze, Integer skutecznosc,
+                                Integer trudnosc, boolean wyjasnienie, List<ZgloszenieRaport> zgloszenia, boolean pasuje) {}
+
+    public record RaportEksportu(int format, String wygenerowano, String filtr, int zestawow, int pytan, int pasujacych,
+                                 String uwaga, List<PytanieRaport> pytania) {}
+
+    /** Identyfikatory zestawów w zakresie (w kolejności eksportu); pusta lista = nic nie pasuje. */
+    public List<String> zestawyWZakresie(Zakres z) {
+        List<Map<String, Object>> wszystkie = jdbc.queryForList(
+            "SELECT s.id, s.topic_id, t.area_id FROM item_set s LEFT JOIN topic t ON t.id = s.topic_id ORDER BY s.sort, s.id");
+        List<String> wynik = new ArrayList<>();
+        Set<String> zFiltrem = z.filtr() == null ? null : zestawyZPasujacymi(z.filtr());
+        for (Map<String, Object> s : wszystkie) {
+            String id = (String) s.get("id");
+            boolean wZakresie = z.wszystko() || z.zestawy().contains(id)
+                || z.tematy().contains((String) s.get("topic_id")) || z.obszary().contains((String) s.get("area_id"));
+            if (wZakresie && (zFiltrem == null || zFiltrem.contains(id))) wynik.add(id);
+        }
+        return wynik;
+    }
+
+    private Set<String> zestawyZPasujacymi(String filtr) {
+        Set<String> ids = new HashSet<>();
+        for (String klucz : pasujace(filtr)) ids.add(klucz.substring(0, klucz.indexOf('\u0000')));
+        return ids;
+    }
+
+    /** Klucze „zestaw\0pytanie” pytań pasujących do filtra. */
+    private Set<String> pasujace(String filtr) {
+        String sql = switch (filtr) {
+            case "zgloszone" -> "SELECT DISTINCT r.set_id, r.item_key FROM question_report r "
+                + "JOIN item i ON i.set_id = r.set_id AND i.item_key = r.item_key WHERE r.status = 'nowe'";
+            case "slabe" -> "SELECT e.set_id, e.item_key FROM answer_event e JOIN item i ON i.set_id = e.set_id AND i.item_key = e.item_key "
+                + "GROUP BY e.set_id, e.item_key HAVING COUNT(*) >= " + SLABE_MIN_ODPOWIEDZI
+                + " AND SUM(e.correct) < " + SLABE_PROG + " * COUNT(*)";
+            case "bez-wyjasnienia" -> "SELECT set_id, item_key FROM item WHERE reversed = 0 AND TRIM(COALESCE(hint, '')) = ''";
+            case "bez-trudnosci" -> "SELECT i.set_id, i.item_key FROM item i WHERE i.reversed = 0 AND NOT EXISTS "
+                + "(SELECT 1 FROM item_difficulty d WHERE d.set_id = i.set_id AND d.item_key = i.item_key)";
+            default -> throw new IllegalArgumentException("Nieznany filtr: " + filtr);
+        };
+        Set<String> wynik = new HashSet<>();
+        jdbc.query(sql, rs -> { wynik.add(rs.getString(1) + "\u0000" + rs.getString(2)); });
+        return wynik;
+    }
+
     /** Cały materiał z bazy jako paczka w formacie kanonicznym (identyfikatory pytań = obecne item_key). */
     public byte[] eksport() throws IOException {
         ByteArrayOutputStream bajty = new ByteArrayOutputStream();
+        eksport(Zakres.calosc(), zestawyWZakresie(Zakres.calosc()), bajty);
+        return bajty.toByteArray();
+    }
+
+    /**
+     * Eksport wybranych zestawów prosto do strumienia (R-113): zestaw po zestawie, obrazek po obrazku, bez składania
+     * całej paczki w pamięci. W obszary.json tylko obszary i tematy eksportowanych zestawów. Przy zawężonym zakresie
+     * albo filtrze dochodzi raport.json ze skutecznością, zgłoszeniami i trudnością pytań (import go pomija).
+     */
+    public void eksport(Zakres zakres, List<String> ids, OutputStream out) throws IOException {
+        Set<String> wybrane = new LinkedHashSet<>(ids);
         Set<String> uzyte = new LinkedHashSet<>();
-        try (ZipOutputStream zip = new ZipOutputStream(bajty)) {
-            List<Format.Obszar> obszary = jdbc.query("SELECT id, name FROM area ORDER BY sort, id",
-                (rs, n) -> new Format.Obszar(rs.getString(1), rs.getString(2)));
-            List<Format.Temat> tematy = jdbc.query("SELECT id, area_id, name, app FROM topic ORDER BY sort, id",
-                (rs, n) -> new Format.Temat(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)));
-            wpis(zip, "obszary.json", pisarz.writeValueAsBytes(new Format.Obszary(Format.WERSJA, obszary, tematy)));
-            Map<String, Integer> trudnosc = new HashMap<>();
-            jdbc.query("SELECT set_id, item_key, difficulty FROM item_difficulty",
-                rs -> { trudnosc.put(rs.getString(1) + "\u0000" + rs.getString(2), rs.getInt(3)); });
-            List<Map<String, Object>> zestawy = jdbc.queryForList("SELECT id, topic_id, name, sort FROM item_set ORDER BY sort, id");
-            for (Map<String, Object> s : zestawy) {
-                String id = (String) s.get("id");
-                List<Format.Pytanie> pytania = new ArrayList<>();
-                for (Wiersz w : wierszeZBazy(id)) {
-                    Format.Kod kod = w.kod() == null ? null : mapper.readValue(w.kod(), Format.Kod.class);
-                    pytania.add(new Format.Pytanie(w.id(), doPaczki(w.question(), uzyte), w.answers(),
-                        w.wrong().isEmpty() ? null : w.wrong(), w.hint().isEmpty() ? null : doPaczki(w.hint(), uzyte), kod,
-                        trudnosc.get(id + "\u0000" + w.id()), w.reversed() ? Boolean.TRUE : null));
+        Set<String> pasujace = zakres.filtr() == null ? Set.of() : pasujace(zakres.filtr());
+        boolean zRaportem = !zakres.wszystko() || zakres.filtr() != null;
+        Map<String, Statystyka> staty = zRaportem ? statystyki() : Map.of();
+        Map<String, List<ZgloszenieRaport>> zgloszenia = zRaportem ? zgloszenia() : Map.of();
+        List<PytanieRaport> raport = new ArrayList<>();
+        int pytan = 0;
+        ZipOutputStream zip = new ZipOutputStream(out);
+        List<Map<String, Object>> zestawy = jdbc.queryForList("SELECT id, topic_id, name, sort FROM item_set ORDER BY sort, id")
+            .stream().filter(s -> wybrane.contains((String) s.get("id"))).toList();
+        Set<String> tematyZestawow = new HashSet<>();
+        zestawy.forEach(s -> tematyZestawow.add((String) s.get("topic_id")));
+        List<Format.Temat> tematy = jdbc.query("SELECT id, area_id, name, app FROM topic ORDER BY sort, id",
+            (rs, n) -> new Format.Temat(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)))
+            .stream().filter(t -> zakres.wszystko() && zakres.filtr() == null || tematyZestawow.contains(t.id())).toList();
+        Set<String> obszaryTematow = new HashSet<>();
+        tematy.forEach(t -> obszaryTematow.add(t.obszar()));
+        List<Format.Obszar> obszary = jdbc.query("SELECT id, name FROM area ORDER BY sort, id",
+            (rs, n) -> new Format.Obszar(rs.getString(1), rs.getString(2)))
+            .stream().filter(o -> zakres.wszystko() && zakres.filtr() == null || obszaryTematow.contains(o.id())).toList();
+        wpis(zip, "obszary.json", pisarz.writeValueAsBytes(new Format.Obszary(Format.WERSJA, obszary, tematy)));
+        Map<String, Integer> trudnosc = new HashMap<>();
+        jdbc.query("SELECT set_id, item_key, difficulty FROM item_difficulty",
+            rs -> { trudnosc.put(rs.getString(1) + "\u0000" + rs.getString(2), rs.getInt(3)); });
+        for (Map<String, Object> s : zestawy) {
+            String id = (String) s.get("id");
+            List<Format.Pytanie> lista = new ArrayList<>();
+            for (Wiersz w : wierszeZBazy(id)) {
+                String klucz = id + "\u0000" + w.id();
+                Format.Kod kod = w.kod() == null ? null : mapper.readValue(w.kod(), Format.Kod.class);
+                lista.add(new Format.Pytanie(w.id(), doPaczki(w.question(), uzyte), w.answers(),
+                    w.wrong().isEmpty() ? null : w.wrong(), w.hint().isEmpty() ? null : doPaczki(w.hint(), uzyte), kod,
+                    trudnosc.get(klucz), w.reversed() ? Boolean.TRUE : null));
+                if (zRaportem) {
+                    Statystyka st = staty.getOrDefault(klucz, new Statystyka(0, 0));
+                    List<ZgloszenieRaport> zg = zgloszenia.getOrDefault(klucz, List.of());
+                    boolean pasuje = pasujace.contains(klucz);
+                    raport.add(new PytanieRaport(id, w.id(), st.odpowiedzi(), st.dobrze(),
+                        st.odpowiedzi() == 0 ? null : (int) Math.round(100.0 * st.dobrze() / st.odpowiedzi()),
+                        trudnosc.get(klucz), !w.hint().isBlank(), zg, pasuje));
                 }
-                Number sort = (Number) s.get("sort");
-                wpis(zip, "zestawy/" + id + ".json", pisarz.writeValueAsBytes(new Format.Zestaw(Format.WERSJA, id,
-                    (String) s.get("topic_id"), (String) s.get("name"), sort == null ? null : sort.intValue(), pytania)));
             }
+            pytan += lista.size();
+            Number sort = (Number) s.get("sort");
+            wpis(zip, "zestawy/" + id + ".json", pisarz.writeValueAsBytes(new Format.Zestaw(Format.WERSJA, id,
+                (String) s.get("topic_id"), (String) s.get("name"), sort == null ? null : sort.intValue(), lista)));
+        }
+        if (zRaportem) {
+            int pasujacych = (int) raport.stream().filter(PytanieRaport::pasuje).count();
+            wpis(zip, RAPORT, pisarz.writeValueAsBytes(new RaportEksportu(Format.WERSJA, Instant.now().toString(), zakres.filtr(),
+                zestawy.size(), pytan, pasujacych,
+                "Tylko do pracy nad pytaniami; import paczki pomija ten plik. Skuteczność = % dobrych odpowiedzi wszystkich uczniów.",
+                raport)));
+        }
+        if (zakres.obrazki()) {
             for (String ref : uzyte) {
                 int dot = ref.lastIndexOf('.');
                 String hex = ref.substring(0, dot), ext = ref.substring(dot + 1);
                 if (magazyn.istnieje(hex, ext)) wpis(zip, "obrazy/" + ref, magazyn.czytaj(hex, ext));
             }
         }
-        return bajty.toByteArray();
+        zip.finish();
+        zip.flush();
+    }
+
+    static final String RAPORT = "raport.json";
+
+    private Map<String, Statystyka> statystyki() {
+        Map<String, Statystyka> m = new HashMap<>();
+        jdbc.query("SELECT set_id, item_key, COUNT(*), SUM(correct) FROM answer_event GROUP BY set_id, item_key",
+            rs -> { m.put(rs.getString(1) + "\u0000" + rs.getString(2), new Statystyka(rs.getInt(3), rs.getInt(4))); });
+        return m;
+    }
+
+    private Map<String, List<ZgloszenieRaport>> zgloszenia() {
+        Map<String, List<ZgloszenieRaport>> m = new HashMap<>();
+        jdbc.query("SELECT set_id, item_key, reason, comment, status FROM question_report WHERE status <> 'odrzucone' ORDER BY created_at",
+            rs -> {
+                String kom = rs.getString(4);
+                m.computeIfAbsent(rs.getString(1) + "\u0000" + rs.getString(2), k -> new ArrayList<>())
+                    .add(new ZgloszenieRaport(rs.getString(3), kom == null || kom.isBlank() ? null : kom, rs.getString(5)));
+            });
+        return m;
     }
 
     private static void wpis(ZipOutputStream zip, String nazwa, byte[] dane) throws IOException {

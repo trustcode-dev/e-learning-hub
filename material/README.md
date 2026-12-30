@@ -56,6 +56,10 @@ brak trudności, poprawna odpowiedź wyraźnie dłuższa albo krótsza od błęd
 - `POST /api/material/paczka?proba=true` (pole `plik`) — podgląd: nowe, zmienione, usunięte pytania, obrazki, błędy;
   `proba=false` — zapis. Zestaw o niezmienionym pliku jest pomijany. Pytania dopasowywane tylko po `id`.
 - `GET /api/material/paczka` — cały materiał z bazy jako paczka (identyfikatory = obecne klucze pytań, więc postęp zostaje).
+- `GET /api/material/paczka?temat=it-tls&filtr=zgloszone&obrazki=false` — tylko wybrana część (R-113): parametry `obszar`,
+  `temat`, `zestaw` (po przecinku, sumują się), `filtr` = `zgloszone` | `slabe` | `bez-wyjasnienia` | `bez-trudnosci`,
+  `obrazki=false`. Zestawy zawsze w całości. W takiej paczce jest też `raport.json` (skuteczność, zgłoszenia, trudność
+  każdego pytania, zbiorczo) — tylko do pracy nad pytaniami, import go pomija; do `material/` w repo go nie kopiuj.
 - `GET /api/material/braki?cel=150&obszar=it` — raport braków (R-99).
 
 Przykład z API (rodzic, HTTP Basic):
@@ -64,6 +68,7 @@ Przykład z API (rodzic, HTTP Basic):
 cd material && zip -r ../paczka.zip obszary.json zestawy obrazy && cd ..
 curl -u rodzic -F plik=@paczka.zip "https://nauka-seb.duckdns.org/api/material/paczka?proba=true"
 curl -u rodzic -F plik=@paczka.zip "https://nauka-seb.duckdns.org/api/material/paczka?proba=false"
+curl -u rodzic -OJ "https://nauka-seb.duckdns.org/api/material/paczka?obszar=it&filtr=slabe"
 ```
 
 Uwaga: nginx na malince musi przyjmować duże pliki (`client_max_body_size 300m;`), jak przy samouczkach.

@@ -19,7 +19,6 @@ test("[R-96] import paczki w panelu: podgląd bez zapisu → Zastosuj → ponown
   await page.click("nav [data-tab=material]");
   const karta = page.locator("#paczkaImport");
   await expect(karta).toBeVisible();
-  await expect(karta.locator("#paczkaEksport")).toHaveAttribute("href", "/api/material/paczka");
 
   // paczka z błędem: raport pokazuje błąd, „Zastosuj” zablokowane
   await karta.locator("#paczkaPlik").setInputFiles(plik(ZLA, "zla.zip"));
@@ -65,6 +64,33 @@ test("[R-99] raport braków w panelu: temat poniżej celu, pytanie bez wyjaśnie
   await expect(temat.locator("td").nth(2)).toHaveText("7");
   await karta.getByText(/Pytania bez wyjaśnienia/).click();
   await expect(karta.locator(".ids code", { hasText: `${ZESTAW}-03` })).toBeVisible();
+});
+
+test("[R-113] eksport wybranego tematu z panelu: adres z zakresem, pobrany plik z nazwą tematu", async ({ page }) => {
+  await h.zalogujRodzica(page);
+  const r = await page.request.post("/api/material/paczka?proba=false", {
+    headers: { "X-XSRF-TOKEN": decodeURIComponent((await page.context().cookies()).find(c => c.name === "XSRF-TOKEN").value) },
+    multipart: { plik: plik(DOBRA) } });
+  expect(r.ok()).toBeTruthy();
+
+  await page.click("nav [data-tab=material]");
+  const karta = page.locator("#paczkaEksportKarta");
+  await expect(karta.locator("#paczkaEksport")).toHaveAttribute("data-url", "/api/material/paczka");   // domyślnie cały materiał
+  await karta.locator("#eksObszar").selectOption("it");
+  await expect(karta.locator("#paczkaEksport")).toHaveAttribute("data-url", "/api/material/paczka?obszar=it");
+  await karta.locator(`#eksTematy label[data-temat="${TEMAT}"] input`).check();
+  await karta.locator("#eksObrazki").uncheck();
+  await expect(karta.locator("#paczkaEksport")).toHaveAttribute("data-url", `/api/material/paczka?temat=${TEMAT}&obrazki=false`);
+  await expect(karta.locator("#paczkaEksport")).toContainText("1 zestaw");
+
+  const [pobrany] = await Promise.all([page.waitForEvent("download"), karta.locator("#paczkaEksport").click()]);
+  expect(pobrany.suggestedFilename()).toContain(TEMAT);
+  await expect(karta.locator("#eksMsg")).toContainText("Pobrano");
+
+  // filtr, do którego nic nie pasuje: komunikat zamiast pustego pliku
+  await karta.locator("#eksFiltr").selectOption("zgloszone");
+  await karta.locator("#paczkaEksport").click();
+  await expect(karta.locator("#eksMsg")).toContainText("Żaden zestaw nie pasuje");
 });
 
 /** Paczka z katalogu material/ w repozytorium (materiał w formacie kanonicznym, R-95). */

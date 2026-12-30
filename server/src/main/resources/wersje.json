@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "1.51.0",
+      "date": "2026-12-30",
+      "title": "Eksport części materiału",
+      "changes": [
+        "Panel rodzica: eksport tylko wybranego obszaru albo tematów zamiast całego materiału",
+        "Filtr pytań do poprawy: zgłoszone, słabe (poniżej 60% dobrych), bez wyjaśnienia, bez trudności",
+        "W paczce raport.json ze skutecznością, zgłoszeniami i trudnością pytań; paczka bez obrazków jest małą paczką do poprawek",
+        "Eksport wysyłany kawałkami — nie zapycha pamięci malinki"
+      ]
+    },
+    {
       "version": "1.50.0",
       "date": "2026-12-25",
       "title": "Aplikacja na ekranie głównym",

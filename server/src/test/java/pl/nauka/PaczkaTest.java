@@ -239,4 +239,79 @@ class PaczkaTest {
         b.path("bezWyjasnienia").forEach(p -> bezWyj.add(p.path("pytanie").asText()));
         assertThat(bezWyj).contains("pk-e-02");
     }
+
+    Map<String, byte[]> rozpakuj(byte[] zip) throws Exception {
+        Map<String, byte[]> pliki = new LinkedHashMap<>();
+        try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(zip))) {
+            ZipEntry e;
+            while ((e = z.getNextEntry()) != null) pliki.put(e.getName(), z.readAllBytes());
+        }
+        return pliki;
+    }
+
+    byte[] eksport(String... param) throws Exception {
+        var req = get("/api/material/paczka").with(user("rodzic").roles("ADMIN"));
+        for (int i = 0; i < param.length; i += 2) req = req.param(param[i], param[i + 1]);
+        return mvc.perform(req).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+    }
+
+    @Test
+    @DisplayName("[R-113] eksport wybranego zestawu: tylko on, jego temat i obrazki, raport.json; ponowny import niczego nie rusza")
+    void eksportZakresu() throws Exception {
+        importuj(zip(paczka("pk-f", "Pytanie F", true)), false);
+        Integer zestawowPrzed = jdbc.queryForObject("SELECT COUNT(*) FROM item_set", Integer.class);
+        mvc.perform(get("/api/material/paczka").param("zestaw", "pk-f").with(user("rodzic").roles("ADMIN")))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Disposition", containsString("-pk-f.zip")));
+        Map<String, byte[]> pliki = rozpakuj(eksport("zestaw", "pk-f"));
+        assertThat(pliki.keySet()).containsExactlyInAnyOrder("obszary.json", "zestawy/pk-f.json", "raport.json", "obrazy/" + HEX + ".svg");
+        JsonNode obszary = mapper.readTree(pliki.get("obszary.json"));
+        assertThat(obszary.path("tematy")).hasSize(1);
+        assertThat(obszary.path("tematy").get(0).path("id").asText()).isEqualTo("it-test-paczka");
+        assertThat(obszary.path("obszary")).hasSize(1);
+        JsonNode raport = mapper.readTree(pliki.get("raport.json"));
+        assertThat(raport.path("pytan").asInt()).isEqualTo(2);
+        assertThat(raport.path("pytania")).hasSize(2);
+
+        assertThat(rozpakuj(eksport("zestaw", "pk-f", "obrazki", "false")).keySet()).noneMatch(k -> k.startsWith("obrazy/"));
+
+        JsonNode r = importuj(eksport("zestaw", "pk-f", "obrazki", "false"), false);
+        assertThat(r.path("bledy")).isEmpty();
+        assertThat(r.path("zestawy")).hasSize(1);
+        assertThat(r.path("zestawy").get(0).path("stan").asText()).isEqualTo("bez zmian");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM item_set", Integer.class)).isEqualTo(zestawowPrzed);
+    }
+
+    @Test
+    @DisplayName("[R-113] filtr „słabe” i „zgłoszone”: zestawy z pasującymi pytaniami w całości, w raport.json skuteczność i zgłoszenia")
+    void eksportFiltrow() throws Exception {
+        importuj(zip(paczka("pk-g", "Pytanie G", true)), false);
+        for (int i = 0; i < 5; i++) {
+            jdbc.update("INSERT INTO answer_event(id, student_id, set_id, item_key, correct, at) VALUES (?, 1, 'pk-g', 'pk-g-02', ?, '2026-12-30T10:00:00Z')",
+                "pk-g-" + i, i == 0 ? 1 : 0);
+        }
+        Map<String, byte[]> pliki = rozpakuj(eksport("filtr", "slabe"));
+        assertThat(pliki.keySet().stream().filter(k -> k.startsWith("zestawy/"))).containsExactly("zestawy/pk-g.json");
+        assertThat(mapper.readTree(pliki.get("zestawy/pk-g.json")).path("pytania")).as("zestaw w całości").hasSize(2);
+        JsonNode raport = mapper.readTree(pliki.get("raport.json"));
+        assertThat(raport.path("pasujacych").asInt()).isEqualTo(1);
+        JsonNode slabe = null;
+        for (JsonNode p : raport.path("pytania")) if (p.path("id").asText().equals("pk-g-02")) slabe = p;
+        assertThat(slabe.path("odpowiedzi").asInt()).isEqualTo(5);
+        assertThat(slabe.path("skutecznosc").asInt()).isEqualTo(20);
+        assertThat(slabe.path("pasuje").asBoolean()).isTrue();
+
+        mvc.perform(get("/api/material/paczka").param("filtr", "zgloszone").param("zestaw", "pk-g").with(user("rodzic").roles("ADMIN")))
+            .andExpect(status().isNotFound());
+        jdbc.update("INSERT INTO question_report(student_id, set_id, item_key, question, answers, reason, comment, created_at) "
+            + "VALUES (1, 'pk-g', 'pk-g-01', 'q', '[]', 'niejasne', 'nie rozumiem', '2026-12-30T10:00:00Z')");
+        JsonNode zgl = mapper.readTree(rozpakuj(eksport("filtr", "zgloszone", "zestaw", "pk-g")).get("raport.json"));
+        JsonNode p1 = null;
+        for (JsonNode p : zgl.path("pytania")) if (p.path("id").asText().equals("pk-g-01")) p1 = p;
+        assertThat(p1.path("zgloszenia").get(0).path("komentarz").asText()).isEqualTo("nie rozumiem");
+        assertThat(p1.toString()).as("bez danych ucznia").doesNotContain("student", "uczen");
+
+        mvc.perform(get("/api/material/paczka").param("filtr", "byle").with(user("rodzic").roles("ADMIN")))
+            .andExpect(status().isBadRequest());
+    }
 }
