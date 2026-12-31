@@ -128,6 +128,7 @@ Wersja: **0.36** (2026-12-20) · implementacja E1: `apps/angielski/`, `apps/podz
 | [R-112](#r-112) | Matematyka | Dodawanie sposobami (do 100): trzy sposoby z książki, krok po kroku | POWINNA | E2 | zrobione |
 | [R-113](#r-113) | Rodzic | Eksport wybranej części materiału (obszar, tematy, filtr) z raportem jakości pytań | POWINNA | E2 | zrobione |
 | [R-114](#r-114) | Rodzic | Raport różnic materiału na serwerze względem repozytorium | MOŻE | E2 | do przeglądu |
+| [R-115](#r-115) | Rodzic | Podgląd importu paczki: treść zmian „było / jest” | POWINNA | E2 | zrobione |
 
 ## Szczegóły
 
@@ -2074,6 +2075,27 @@ Historia:
 
 Historia:
 - 2026-12-30: utworzone przy analizie A-04; do decyzji, czy potrzebne.
+
+### R-115
+
+**Podgląd importu paczki: treść zmian „było / jest”**
+
+- Obszar: Rodzic (panel, zakładka „Materiał”), API
+- Priorytet: POWINNA
+- Etap: E2
+- Status: zrobione
+- Zależy od: R-96
+
+Sam identyfikator pytania nie mówi, co się zmieni. Pod wierszem zestawu w podglądzie importu widać treść:
+
+- **zmienione:** każde różniące się pole (pytanie, odpowiedź, błędne, wyjaśnienie, kod) jako „Było” i „Jest”, z wyróżnionymi słowami; do 10 pytań rozwinięte od razu,
+- **usunięte** i **nowe:** pełna treść po rozwinięciu,
+- **obrazki:** te z serwera widać od razu; nowy obrazek z paczki jest opisany „🖼️ nowy obrazek”, bo na serwer trafia dopiero po „Zastosuj”.
+
+Raport zawiera najwyżej 200 treści każdego rodzaju (pełny import ma tysiące pytań); listy identyfikatorów są zawsze pełne. API: pole `tresci` w `zestawy[]` odpowiedzi `POST /api/material/paczka`.
+
+Historia:
+- 2026-12-31: utworzone na prośbę rodzica („słabo widać, jak to zostało poprawione”). Zrobione w wersji 1.52.0; testy `[R-115]` (PaczkaTest, e2e paczki.spec.js).
 
 ## Analizy
 

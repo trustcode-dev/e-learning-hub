@@ -93,6 +93,34 @@ test("[R-113] eksport wybranego tematu z panelu: adres z zakresem, pobrany plik 
   await expect(karta.locator("#eksMsg")).toContainText("Żaden zestaw nie pasuje");
 });
 
+test("[R-115] podgląd importu pokazuje treść zmian: było / jest, wyróżnione słowa, nowe i usunięte pytania", async ({ page }) => {
+  await h.zalogujRodzica(page);
+  const zid = `e2e-bj-${znacznik}`, tz = `it-e2e-bj-${znacznik}`;
+  const obszary = JSON.stringify({ format: 1, tematy: [{ id: tz, obszar: "it", nazwa: "E2E · Było jest " + znacznik, app: "cwicz" }] });
+  const p = (n, tresc, wyjasnienie) => ({ id: `${zid}-0${n}`, tresc, odpowiedzi: ["4"], bledne: ["3", "5"], wyjasnienie, trudnosc: 10 });
+  const paczka = pytania => h.zip({ "obszary.json": obszary,
+    [`zestawy/${zid}.json`]: JSON.stringify({ format: 1, id: zid, temat: tz, nazwa: "E2E było jest", pytania }) });
+  const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === "XSRF-TOKEN").value);
+  const r = await page.request.post("/api/material/paczka?proba=false", { headers: { "X-XSRF-TOKEN": csrf },
+    multipart: { plik: plik(paczka([p(1, "Ile to 2 + 2?", "Bo tak"), p(2, "Pytanie do usunięcia", "x")])) } });
+  expect(r.ok()).toBeTruthy();
+
+  await page.click("nav [data-tab=material]");
+  const karta = page.locator("#paczkaImport");
+  await karta.locator("#paczkaPlik").setInputFiles(plik(paczka([p(1, "Ile razem to 2 + 2?", "Bo tak"), p(3, "Nowe <b>pytanie</b>", "y")])));
+  const tresci = karta.locator(`tr[data-tresci="${zid}"]`);
+  const zmiana = tresci.locator(`[data-pytanie="${zid}-01"]`);
+  await expect(zmiana.locator(".bylo .t")).toHaveText("Ile to 2 + 2?");   // zmienione od razu rozwinięte
+  await expect(zmiana.locator(".jest .t")).toHaveText("Ile razem to 2 + 2?");
+  await expect(zmiana.locator(".jest ins")).toHaveText("razem ");
+  await expect(zmiana.locator(".pole")).toHaveCount(1);                   // niezmienione pola się nie pokazują
+
+  await tresci.locator("[data-grupa=usuniete] summary").click();
+  await expect(tresci.locator(`[data-pytanie="${zid}-02"]`)).toContainText("Pytanie do usunięcia");
+  await tresci.locator("[data-grupa=nowe] summary").click();
+  await expect(tresci.locator(`[data-pytanie="${zid}-03"] [data-pole=pytanie] .t`)).toHaveText("Nowe <b>pytanie</b>");   // tekst, nie HTML
+});
+
 /** Paczka z katalogu material/ w repozytorium (materiał w formacie kanonicznym, R-95). */
 function paczkaZRepo() {
   const fs = require("fs"), path = require("path");

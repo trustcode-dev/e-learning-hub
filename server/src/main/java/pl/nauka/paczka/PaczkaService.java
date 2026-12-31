@@ -39,7 +39,13 @@ import java.util.zip.ZipOutputStream;
 public class PaczkaService {
 
     public record ZmianyZestawu(String id, String nazwa, String stan, int pytania,
-                                List<String> nowe, List<String> zmienione, List<String> usuniete) {}
+                                List<String> nowe, List<String> zmienione, List<String> usuniete, List<Zmiana> tresci) {}
+
+    /** R-115: treść pytania do porównania w podglądzie (obrazki jako ścieżki magazynu, kod jako sam tekst). */
+    public record Tresc(String pytanie, List<String> odpowiedzi, List<String> bledne, String wyjasnienie, String kod) {}
+
+    /** R-115: „było” i „jest” jednego pytania; nowe pytanie nie ma „było”, usunięte nie ma „jest”. */
+    public record Zmiana(String id, Tresc bylo, Tresc jest) {}
 
     public record Raport(boolean proba, boolean zastosowano, List<ZmianyZestawu> zestawy, int obrazkiNowe, int obrazkiIstniejace,
                          List<Walidator.Uwaga> bledy, List<Walidator.Uwaga> ostrzezenia) {}
@@ -48,6 +54,8 @@ public class PaczkaService {
     static final long MAX_JSON = 10L * 1024 * 1024;
     static final long MAX_RAZEM = 300L * 1024 * 1024;
     static final int MAX_WPISOW = 50_000;
+    /** R-115: tyle treści każdego rodzaju (zmienione, usunięte, nowe) mieści raport — pełny import może mieć tysiące pytań. */
+    static final int MAX_TRESCI = 200;
 
     private static final Pattern WPIS_ZESTAW = Pattern.compile("(?:^|.*/)zestawy/([a-z0-9][a-z0-9-]*)\\.json");
     private static final Pattern WPIS_OBRAZ = Pattern.compile("(?:^|.*/)obrazy/([0-9a-f]{64})\\.(" + MagazynObrazow.ROZSZERZENIA + ")");
@@ -108,6 +116,7 @@ public class PaczkaService {
         for (Format.Zestaw zestaw : z.zestawy()) {
             zmiany.add(porownaj(zestaw, z.skroty().get(zestaw.id()), ostrz));
         }
+        zmiany = ograniczTresci(zmiany);
         int obrazkiNowe = 0, obrazkiIstniejace = 0;
         for (String ref : z.obrazy().keySet()) {
             if (istniejeWMagazynie(ref)) obrazkiIstniejace++;
@@ -129,7 +138,8 @@ public class PaczkaService {
         List<Map<String, Object>> rekord = jdbc.queryForList(
             "SELECT name, topic_id, content_hash, source_text, seed_text FROM item_set WHERE id = ?", zestaw.id());
         if (rekord.isEmpty()) {
-            return new ZmianyZestawu(zestaw.id(), zestaw.nazwa(), NOWY, nowe.size(), nowe.stream().map(Wiersz::id).toList(), List.of(), List.of());
+            return new ZmianyZestawu(zestaw.id(), zestaw.nazwa(), NOWY, nowe.size(), nowe.stream().map(Wiersz::id).toList(), List.of(), List.of(),
+                nowe.stream().map(n -> new Zmiana(n.id(), null, tresc(n))).toList());
         }
         Map<String, Object> r = rekord.get(0);
         Object source = r.get("source_text");
@@ -139,20 +149,43 @@ public class PaczkaService {
         Map<String, Wiersz> stare = new LinkedHashMap<>();
         wierszeZBazy(zestaw.id()).forEach(x -> stare.put(x.id(), x));
         List<String> dodane = new ArrayList<>(), zmienione = new ArrayList<>();
+        List<Zmiana> tresci = new ArrayList<>();
         Set<String> obecne = new HashSet<>();
         for (Wiersz n : nowe) {
             obecne.add(n.id());
             Wiersz s = stare.get(n.id());
-            if (s == null) dodane.add(n.id());
-            else if (!s.equals(n)) zmienione.add(n.id());
+            if (s != null && s.equals(n)) continue;
+            (s == null ? dodane : zmienione).add(n.id());
+            tresci.add(new Zmiana(n.id(), s == null ? null : tresc(s), tresc(n)));
         }
         List<String> usuniete = stare.keySet().stream().filter(id -> !obecne.contains(id)).toList();
+        usuniete.forEach(id -> tresci.add(new Zmiana(id, tresc(stare.get(id)), null)));
         boolean bezZmian = dodane.isEmpty() && zmienione.isEmpty() && usuniete.isEmpty()
             && Objects.equals(r.get("name"), zestaw.nazwa()) && Objects.equals(r.get("topic_id"), zestaw.temat())
             && kolejnoscPytan(zestaw.id()).equals(nowe.stream().map(Wiersz::id).toList());
         String stan = bezZmian ? BEZ_ZMIAN : ZMIENIONY;
         if (skrot != null && skrot.equals(r.get("content_hash"))) stan = BEZ_ZMIAN;
-        return new ZmianyZestawu(zestaw.id(), zestaw.nazwa(), stan, nowe.size(), dodane, zmienione, usuniete);
+        return new ZmianyZestawu(zestaw.id(), zestaw.nazwa(), stan, nowe.size(), dodane, zmienione, usuniete, tresci);
+    }
+
+    private Tresc tresc(Wiersz w) {
+        String kod = null;
+        if (w.kod() != null) {
+            try {
+                kod = mapper.readValue(w.kod(), Format.Kod.class).tekst();
+            } catch (IOException e) {
+                kod = w.kod();
+            }
+        }
+        return new Tresc(w.question(), w.answers(), w.wrong(), w.hint(), kod);
+    }
+
+    /** Najwyżej {@link #MAX_TRESCI} treści każdego rodzaju w całym raporcie; listy identyfikatorów zostają pełne. */
+    static List<ZmianyZestawu> ograniczTresci(List<ZmianyZestawu> zmiany) {
+        Map<String, Integer> ile = new HashMap<>();
+        return zmiany.stream().map(z -> new ZmianyZestawu(z.id(), z.nazwa(), z.stan(), z.pytania(), z.nowe(), z.zmienione(), z.usuniete(),
+            z.tresci().stream().filter(t -> ile.merge(t.bylo() == null ? "nowe" : t.jest() == null ? "usuniete" : "zmienione", 1, Integer::sum)
+                <= MAX_TRESCI).toList())).toList();
     }
 
     private List<String> kolejnoscPytan(String setId) {
