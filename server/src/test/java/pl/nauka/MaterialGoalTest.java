@@ -180,17 +180,19 @@ class MaterialGoalTest {
         mvc.perform(get("/api/goals/" + id + "/items")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(12)));
 
         // nowy cel w tym samym obszarze zastępuje poprzedni (jeden bieżący cel na obszar)
-        mvc.perform(post("/api/goals").with(csrf()).with(user("rodzic").roles("ADMIN"))
+        String drugi = mvc.perform(post("/api/goals").with(csrf()).with(user("rodzic").roles("ADMIN"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"areaId\":\"angielski\",\"name\":\"Do/Does\",\"setIds\":[\"dodoes\",\"dont\"],\"poolSize\":10}"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.poolSize").value(10));
+            .andExpect(jsonPath("$.poolSize").value(10))
+            .andReturn().getResponse().getContentAsString();
+        long id2 = ((Number) com.jayway.jsonpath.JsonPath.read(drugi, "$.goal.id")).longValue();
         mvc.perform(get("/api/home"))
             .andExpect(jsonPath("$", hasSize(1)))
             .andExpect(jsonPath("$[0].goal.goal.name").value("Do/Does"));
         mvc.perform(get("/api/goals").with(user("rodzic").roles("ADMIN")))
-            .andExpect(jsonPath("$[?(@.goal.id == 1)].goal.status", hasItem("zakończony")));
-        mvc.perform(get("/api/goals/2/items")).andExpect(jsonPath("$", hasSize(10)));
+            .andExpect(jsonPath("$[?(@.goal.id == " + id + ")].goal.status", hasItem("zakończony")));
+        mvc.perform(get("/api/goals/" + id2 + "/items")).andExpect(jsonPath("$", hasSize(10)));
         // domyślnie: test dopiero po poznaniu całej puli w nauce (R-39)
         mvc.perform(get("/api/home")).andExpect(jsonPath("$[0].goal.testUnlocked").value(false));
 
