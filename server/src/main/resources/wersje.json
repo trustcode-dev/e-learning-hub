@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "1.52.0",
+      "date": "2026-12-31",
+      "title": "Podgląd zmian: było / jest",
+      "changes": [
+        "Import paczki pokazuje treść zmienionych pytań: „Było” i „Jest” z wyróżnionymi słowami",
+        "Przed zapisem widać też treść nowych i usuniętych pytań"
+      ]
+    },
+    {
       "version": "1.51.0",
       "date": "2026-12-30",
       "title": "Eksport części materiału",

@@ -1,6 +1,6 @@
 /*
  * Panel rodzica, zakładka „Materiał”: eksport wybranej części materiału (R-113), import paczki z podglądem
- * zmian (R-96) i raport braków materiału (R-99). Komponenty Preact + htm bez budowania (R-59).
+ * zmian (R-96) i treścią „było / jest” (R-115) oraz raport braków materiału (R-99). Komponenty Preact + htm bez budowania (R-59).
  */
 import { html, render, useState } from "/apps/wspolne/vendor/preact-htm.js";
 import { ile } from "/apps/wspolne/ui.js";
@@ -70,6 +70,77 @@ function Lista({ ids, etykieta }) {
     <div class="ids">${ids.slice(0, 200).map(i => html`<code>${i}</code> `)}${ids.length > 200 && html`<span class="soft">…i ${ids.length - 200} więcej</span>`}</div></details>`;
 }
 
+/* ---------- treść zmian „było / jest” (R-115) ---------- */
+/**
+ * Różnica dwóch tekstów po słowach (najdłuższy wspólny podciąg); znacznik obrazka to jedno słowo.
+ * @returns {{ t: string, r: "=" | "-" | "+" }[]} kawałki: wspólne, usunięte, dodane
+ */
+export function roznica(a, b) {
+  const slowa = s => (s || "").match(/\[[^\]\n]*\]|\s+|[^\s[]+|\[/g) || [];
+  const x = slowa(a), y = slowa(b), n = x.length, m = y.length, out = [];
+  const dodaj = (t, r) => { const o = out[out.length - 1]; if (o && o.r === r) o.t += t; else out.push({ t, r }); };
+  if (n * m > 1e6) { if (n) dodaj(a, "-"); if (m) dodaj(b, "+"); return out; }   // bardzo długie teksty: bez szukania wspólnych słów
+  const d = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) d[i][j] = x[i] === y[j] ? d[i + 1][j + 1] + 1 : Math.max(d[i + 1][j], d[i][j + 1]);
+  let i = 0, j = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && x[i] === y[j]) { dodaj(x[i], "="); i++; j++; }
+    else if (i < n && (j >= m || d[i + 1][j] >= d[i][j + 1])) dodaj(x[i++], "-");
+    else dodaj(y[j++], "+");
+  }
+  return out;
+}
+
+/** Obrazek z treści pytania; nowy obrazek z paczki trafia na serwer dopiero po „Zastosuj”, więc w podglądzie jest opis. */
+function Obrazek({ p }) {
+  const [brak, setBrak] = useState(false);
+  return brak ? html`<span class="tag nowy">🖼️ nowy obrazek</span>` : html`<img class="zmimg" src=${"/obrazy/" + p} alt="obrazek" onError=${() => setBrak(true)} />`;
+}
+
+/** Tekst ze znacznikami [obraz …] zamienionymi na obrazki. */
+const zObrazkami = t => t.split(/(\[obraz [a-z0-9][a-z0-9._\/-]*\])/).map(k => {
+  const m = k.match(/^\[obraz (.+)\]$/);
+  return m && !m[1].includes("..") ? html`<${Obrazek} key=${m[1]} p=${m[1]} />` : k;
+});
+
+const POLA = [["pytanie", "Pytanie"], ["odpowiedzi", "Odpowiedź"], ["bledne", "Błędne"], ["wyjasnienie", "Wyjaśnienie"], ["kod", "Kod"]];
+const tekstPola = (tr, k) => { const v = tr && tr[k]; return Array.isArray(v) ? v.join(" | ") : v || ""; };
+
+/** Pola, które się różnią między „było” i „jest”. */
+export const zmienionePola = z => POLA.filter(([k]) => tekstPola(z.bylo, k) !== tekstPola(z.jest, k));
+
+function Strona({ kawalki, znak, etykieta }) {
+  const moje = kawalki.filter(k => k.r === "=" || k.r === znak);
+  return html`<div class=${"strona " + (znak === "-" ? "bylo" : "jest")}><b>${etykieta}</b>
+    <div class="t">${moje.length ? moje.map(k => k.r === "=" ? zObrazkami(k.t) : znak === "-" ? html`<del>${zObrazkami(k.t)}</del>` : html`<ins>${zObrazkami(k.t)}</ins>`)
+      : html`<span class="soft">(puste)</span>`}</div></div>`;
+}
+
+function ZmianaPytania({ z }) {
+  const pola = z.bylo && z.jest ? zmienionePola(z) : POLA.filter(([k]) => tekstPola(z.jest || z.bylo, k));
+  return html`<div class="zmiana" data-pytanie=${z.id}><code class="soft">${z.id}</code>
+    ${!pola.length && html`<p class="soft">Treść bez zmian — różni się tylko zapis techniczny.</p>`}
+    ${pola.map(([k, nazwa]) => {
+      const a = tekstPola(z.bylo, k), b = tekstPola(z.jest, k);
+      if (!z.bylo || !z.jest) return html`<div class="pole" data-pole=${k}><span class="soft">${nazwa}</span><div class="t">${zObrazkami(a || b)}</div></div>`;
+      const kawalki = roznica(a, b);
+      return html`<div class="pole" data-pole=${k}><span class="soft">${nazwa}</span>
+        <${Strona} kawalki=${kawalki} znak="-" etykieta="Było" /><${Strona} kawalki=${kawalki} znak="+" etykieta="Jest" /></div>`;
+    })}</div>`;
+}
+
+function Tresci({ z }) {
+  const t = z.tresci || [];
+  const grupy = [
+    ["zmienione", "👀 Zmienione — było / jest", t.filter(x => x.bylo && x.jest), z.zmienione],
+    ["usuniete", "🗑️ Usunięte — treść", t.filter(x => !x.jest), z.usuniete],
+    ["nowe", "🆕 Nowe — treść", t.filter(x => !x.bylo), z.nowe]];
+  return grupy.filter(g => g[2].length).map(([id, tytul, lista, ids]) => html`<details class="tresci" data-grupa=${id} open=${id === "zmienione" && lista.length <= 10}>
+    <summary><b>${tytul}: ${ids.length}</b></summary>
+    ${lista.map(x => html`<${ZmianaPytania} key=${x.id} z=${x} />`)}
+    ${ids.length > lista.length && html`<p class="soft">…i ${ids.length - lista.length} więcej (duża paczka — pokazana część treści).</p>`}</details>`);
+}
+
 /** Raport z podglądu albo zastosowania paczki. */
 export function Raport({ r }) {
   const p = podsumuj(r);
@@ -94,7 +165,7 @@ export function Raport({ r }) {
         <td>${z.pytania}</td>
         <td><${Lista} ids=${z.nowe} etykieta="nowe" /><${Lista} ids=${z.zmienione} etykieta="zmienione" />
           <${Lista} ids=${z.usuniete} etykieta="usunięte (postęp zostaje w bazie)" /></td>
-      </tr>`)}</tbody></table></div>`}
+      </tr>${(z.tresci || []).length > 0 && html`<tr class="wtresci" data-tresci=${z.id}><td colspan="4"><${Tresci} z=${z} /></td></tr>`}`)}</tbody></table></div>`}
   </div>`;
 }
 
@@ -209,7 +280,7 @@ function ImportPaczki({ poZmianie }) {
         <input type="file" id="paczkaPlik" accept=".zip,application/zip" disabled=${post != null} onChange=${wybrano} /></label>
     </div>
     ${plik && html`<p><b>${plik.name}</b> <span class="soft">${rozmiar(plik.size)}${raport && !raport.zastosowano ? " · podgląd, jeszcze nic nie zapisano" : ""}</span></p>`}
-    ${raport && html`<${Raport} r=${raport} />`}
+    ${raport && html`<${Raport} key=${raport.zastosowano ? "zapis" : "podglad"} r=${raport} />`}
     ${plik && raport && !raport.zastosowano && html`<div class="row">
       <button class="go" id="paczkaZastosuj" disabled=${post != null || !moznaZastosowac(raport)} onClick=${zastosuj}>✅ Zastosuj</button>
       <button class="warn" onClick=${anuluj}>Anuluj</button>
@@ -284,6 +355,17 @@ const STYL = `
 #tab-material .ids{max-height:160px;overflow:auto;font-size:12px;line-height:1.7}
 #tab-material .tag.nowy{background:color-mix(in srgb,var(--s-good) 25%,transparent)}
 #tab-material .tag.zm{background:color-mix(in srgb,var(--s-warn) 30%,transparent)}
+#tab-material .tresci summary{cursor:pointer;padding:6px 0}
+#tab-material .zmiana{border:1px solid var(--line);border-radius:12px;padding:10px;margin:6px 0 10px;overflow-wrap:anywhere}
+#tab-material .zmiana .pole{margin-top:8px}
+#tab-material .zmiana .t{white-space:pre-wrap;line-height:1.5}
+#tab-material .zmiana [data-pole=kod] .t{font-family:ui-monospace,monospace;font-size:13px}
+#tab-material .strona{border-left:4px solid var(--s-bad);padding:2px 0 2px 10px;margin:4px 0}
+#tab-material .strona.jest{border-left-color:var(--s-good)}
+#tab-material .strona del{background:color-mix(in srgb,var(--s-bad) 22%,transparent);text-decoration-thickness:1px}
+#tab-material .strona ins{background:color-mix(in srgb,var(--s-good) 25%,transparent);text-decoration:none;font-weight:600}
+#tab-material .zmiana .tag{white-space:nowrap}
+#tab-material .zmimg{display:block;max-width:100%;max-height:220px;margin:6px 0;background:#fff;border-radius:8px}
 #tab-material .bar{width:90px;height:8px;background:var(--s-none);border-radius:4px;overflow:hidden}
 #tab-material .bar i{display:block;height:100%;background:var(--s-good)}
 #tab-material .ekstematy{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 10px;max-height:260px;overflow:auto}

@@ -314,4 +314,44 @@ class PaczkaTest {
         mvc.perform(get("/api/material/paczka").param("filtr", "byle").with(user("rodzic").roles("ADMIN")))
             .andExpect(status().isBadRequest());
     }
+
+    @Test
+    @DisplayName("[R-115] podgląd pokazuje treść zmian: było i jest, nowe bez „było”, usunięte bez „jest”; po ponownym imporcie nic")
+    void podgladPokazujeTresc() throws Exception {
+        JsonNode nowy = importuj(zip(paczka("pk-r", "Stara treść", true)), false).path("zestawy").get(0).path("tresci");
+        assertThat(nowy.size()).isEqualTo(2);
+        assertThat(nowy.get(0).path("bylo").isNull()).isTrue();
+        assertThat(nowy.get(0).path("jest").path("kod").asText()).isEqualTo("int a = 1;");
+
+        byte[] p = zip(paczka("pk-r", "Nowa treść", false));
+        JsonNode tresci = importuj(p, true).path("zestawy").get(0).path("tresci");
+        assertThat(tresci.size()).isEqualTo(2);
+        String obraz = " [obraz " + MagazynObrazow.sciezka(HEX, "svg") + "]";
+        JsonNode zmienione = tresci.get(0), usuniete = tresci.get(1);
+        assertThat(zmienione.path("id").asText()).isEqualTo("pk-r-01");
+        assertThat(zmienione.path("bylo").path("pytanie").asText()).isEqualTo("Stara treść" + obraz);
+        assertThat(zmienione.path("jest").path("pytanie").asText()).isEqualTo("Nowa treść" + obraz);
+        assertThat(zmienione.path("jest").path("odpowiedzi").get(0).asText()).isEqualTo("A");
+        assertThat(usuniete.path("id").asText()).isEqualTo("pk-r-02");
+        assertThat(usuniete.path("bylo").path("pytanie").asText()).isEqualTo("Drugie pytanie");
+        assertThat(usuniete.path("jest").isNull()).isTrue();
+
+        importuj(p, false);
+        assertThat(importuj(p, true).path("zestawy").get(0).path("tresci").size()).isZero();
+    }
+
+    @Test
+    @DisplayName("[R-115] duża paczka: treści ograniczone, a lista identyfikatorów pełna")
+    void duzaPaczkaMaOgraniczoneTresci() throws Exception {
+        StringBuilder pytania = new StringBuilder();
+        for (int i = 1; i <= 205; i++) {
+            pytania.append(i == 1 ? "" : ",").append("{\"id\": \"pk-duzy-%d\", \"tresc\": \"Pytanie %d\", \"odpowiedzi\": [\"A\"]}".formatted(i, i));
+        }
+        Map<String, byte[]> m = paczka("pk-duzy", "x", false);
+        m.put("zestawy/pk-duzy.json", ("{\"format\": 1, \"id\": \"pk-duzy\", \"temat\": \"it-test-paczka\", \"nazwa\": \"Duży\", \"pytania\": ["
+            + pytania + "]}").getBytes(StandardCharsets.UTF_8));
+        JsonNode z = importuj(zip(m), true).path("zestawy").get(0);
+        assertThat(z.path("nowe").size()).isEqualTo(205);
+        assertThat(z.path("tresci").size()).isEqualTo(200);
+    }
 }
