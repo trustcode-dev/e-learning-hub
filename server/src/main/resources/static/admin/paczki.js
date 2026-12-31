@@ -1,6 +1,6 @@
 /*
- * Panel rodzica, zakładka „Materiał”: import paczki materiału z podglądem zmian (R-96)
- * i raport braków materiału (R-99). Komponenty Preact + htm bez budowania (R-59).
+ * Panel rodzica, zakładka „Materiał”: eksport wybranej części materiału (R-113), import paczki z podglądem
+ * zmian (R-96) i raport braków materiału (R-99). Komponenty Preact + htm bez budowania (R-59).
  */
 import { html, render, useState } from "/apps/wspolne/vendor/preact-htm.js";
 import { ile } from "/apps/wspolne/ui.js";
@@ -98,6 +98,81 @@ export function Raport({ r }) {
   </div>`;
 }
 
+/* ---------- eksport wybranego zakresu (R-113) ---------- */
+export const FILTRY = [
+  { id: "", nazwa: "wszystkie pytania" },
+  { id: "zgloszone", nazwa: "ze zgłoszeniem 🚩" },
+  { id: "slabe", nazwa: "słabe (poniżej 60% dobrych, min. 5 odpowiedzi)" },
+  { id: "bez-wyjasnienia", nazwa: "bez wyjaśnienia" },
+  { id: "bez-trudnosci", nazwa: "bez trudności" },
+];
+
+/** Adres eksportu dla wybranego zakresu; brak obszaru = cały materiał. */
+export function adresEksportu({ obszar, tematy, filtr, obrazki }) {
+  const q = new URLSearchParams();
+  if (tematy.length) q.set("temat", tematy.join(","));
+  else if (obszar) q.set("obszar", obszar);
+  if (filtr) q.set("filtr", filtr);
+  if (!obrazki) q.set("obrazki", "false");
+  const s = q.toString();
+  return "/api/material/paczka" + (s ? "?" + s : "");
+}
+
+function Eksport({ drzewo }) {
+  const [obszar, setObszar] = useState(""), [tematy, setTematy] = useState(/** @type {string[]} */ ([]));
+  const [filtr, setFiltr] = useState(""), [obrazki, setObrazki] = useState(true);
+  const [czeka, setCzeka] = useState(false), [msg, setMsg] = useState(null);
+  const a = drzewo.find(x => x.id === obszar);
+  const pytan = t => t.sets.reduce((n, z) => n + z.items, 0);
+  const zestawow = a ? (tematy.length ? a.topics.filter(t => tematy.includes(t.id)) : a.topics).reduce((n, t) => n + t.sets.length, 0)
+    : drzewo.reduce((n, x) => n + x.topics.reduce((m, t) => m + t.sets.length, 0), 0);
+  const url = adresEksportu({ obszar, tematy, filtr, obrazki });
+
+  function przelacz(id) { setTematy(tematy.includes(id) ? tematy.filter(x => x !== id) : [...tematy, id]); setMsg(null); }
+  async function pobierz() {
+    setCzeka(true); setMsg(null);
+    try {
+      const r = await fetch(url, { credentials: "same-origin", headers: { Accept: "application/zip, application/json" } });
+      if (!r.ok) {
+        let d = null; try { d = await r.json(); } catch (e) { /* bez treści */ }
+        throw new Error((d && (d.message || d.error)) || "błąd " + r.status);
+      }
+      const nazwa = ((r.headers.get("Content-Disposition") || "").match(/filename="?([^";]+)/) || [])[1] || "material.zip";
+      const blob = await r.blob();
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob); link.download = nazwa;
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+      setMsg({ ok: true, t: `Pobrano ${nazwa} (${rozmiar(blob.size)}).` });
+    } catch (x) { setMsg({ ok: false, t: x.message }); }
+    setCzeka(false);
+  }
+
+  return html`<section class="card" id="paczkaEksportKarta">
+    <h2>⬇️ Eksport materiału</h2>
+    <p class="soft" style="margin-top:0">Pobierz tylko tę część, którą chcesz poprawić albo uzupełnić. Zestawy idą zawsze w całości,
+      więc po poprawkach zaimportujesz paczkę z powrotem bez ryzyka dla reszty materiału. Przy wybranym zakresie w paczce jest też
+      <code>raport.json</code>: skuteczność, zgłoszenia i trudność każdego pytania (import go pomija).</p>
+    <div class="row">
+      <label>Obszar <select id="eksObszar" value=${obszar} onChange=${e => { setObszar(e.currentTarget.value); setTematy([]); setMsg(null); }}>
+        <option value="">— cały materiał —</option>
+        ${drzewo.map(o => html`<option value=${o.id}>${o.name}</option>`)}</select></label>
+      <label>Pytania <select id="eksFiltr" value=${filtr} onChange=${e => { setFiltr(e.currentTarget.value); setMsg(null); }}>
+        ${FILTRY.map(f => html`<option value=${f.id}>${f.nazwa}</option>`)}</select></label>
+      <label><input type="checkbox" id="eksObrazki" checked=${obrazki} onChange=${e => setObrazki(e.currentTarget.checked)} /> z obrazkami</label>
+    </div>
+    ${a && html`<p class="soft" style="margin:8px 0 0">Tematy (nic nie zaznaczone = cały obszar „${a.name}”):</p>
+      <div class="ekstematy" id="eksTematy">${a.topics.map(t => html`<label data-temat=${t.id}>
+        <input type="checkbox" value=${t.id} checked=${tematy.includes(t.id)} onChange=${() => przelacz(t.id)} />
+        ${t.name} <span class="soft">${pytan(t)}</span></label>`)}</div>`}
+    <div class="row">
+      <button class="go" id="paczkaEksport" data-url=${url} disabled=${czeka || !zestawow} onClick=${pobierz}>
+        ${czeka ? "Przygotowuję…" : `⬇️ Pobierz paczkę (${ile(zestawow, ZESTAWY)}${filtr ? ", tylko z pasującymi pytaniami" : ""})`}</button>
+    </div>
+    ${msg && html`<div class=${"msg " + (msg.ok ? "ok" : "err")} id="eksMsg">${msg.t}</div>`}
+  </section>`;
+}
+
 /* ---------- import paczki (R-96) ---------- */
 function ImportPaczki({ poZmianie }) {
   const [plik, setPlik] = useState(/** @type {File|null} */ (null));
@@ -132,7 +207,6 @@ function ImportPaczki({ poZmianie }) {
     <div class="row">
       <label class="up">${post != null ? `Wysyłanie… ${post}%` : plik ? "📂 Inna paczka" : "📂 Wybierz paczkę (.zip)"}
         <input type="file" id="paczkaPlik" accept=".zip,application/zip" disabled=${post != null} onChange=${wybrano} /></label>
-      <a class="navlink" id="paczkaEksport" href="/api/material/paczka" download>⬇️ Pobierz cały materiał jako paczkę</a>
     </div>
     ${plik && html`<p><b>${plik.name}</b> <span class="soft">${rozmiar(plik.size)}${raport && !raport.zastosowano ? " · podgląd, jeszcze nic nie zapisano" : ""}</span></p>`}
     ${raport && html`<${Raport} r=${raport} />`}
@@ -212,16 +286,19 @@ const STYL = `
 #tab-material .tag.zm{background:color-mix(in srgb,var(--s-warn) 30%,transparent)}
 #tab-material .bar{width:90px;height:8px;background:var(--s-none);border-radius:4px;overflow:hidden}
 #tab-material .bar i{display:block;height:100%;background:var(--s-good)}
+#tab-material .ekstematy{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 10px;max-height:260px;overflow:auto}
+#tab-material .ekstematy label{display:flex;gap:6px;align-items:center}
 `;
 
 /**
- * Wstawia karty importu paczki i raportu braków.
+ * Wstawia karty eksportu, importu paczki i raportu braków.
  * @param {HTMLElement} el
- * @param {{ api: Function, obszary: {id: string, name: string}[], poZmianie: () => void }} o
+ * @param {{ api: Function, drzewo: {id: string, name: string, topics: {id: string, name: string, sets: {id: string, items: number}[]}[]}[], poZmianie: () => void }} o
  */
 export function pokazPaczki(el, o) {
   if (!document.getElementById("paczkiStyl")) {
     const s = document.createElement("style"); s.id = "paczkiStyl"; s.textContent = STYL; document.head.appendChild(s);
   }
-  render(html`<${ImportPaczki} poZmianie=${o.poZmianie} /><${Braki} obszary=${o.obszary} api=${o.api} />`, el);
+  const obszary = o.drzewo.map(a => ({ id: a.id, name: a.name }));
+  render(html`<${Eksport} drzewo=${o.drzewo} /><${ImportPaczki} poZmianie=${o.poZmianie} /><${Braki} obszary=${obszary} api=${o.api} />`, el);
 }

@@ -126,6 +126,8 @@ Wersja: **0.36** (2026-12-20) · implementacja E1: `apps/angielski/`, `apps/podz
 | [R-110](#r-110) | Rodzic | Panel rodzica, część 2: zakładka „Uczniowie”, PIN w okienku, komunikaty „Zapisano”, podgląd zestawu, podpowiedzi dotykiem | POWINNO | E2 | zrobione |
 | [R-111](#r-111) | Rodzic, Uczeń | Ścieżka nauki: materiał etapami, porcja dnia (nowe + powtórki), samoczynne przejście do kolejnego etapu, obok zwykłego celu | POWINNO | E2 | zrobione |
 | [R-112](#r-112) | Matematyka | Dodawanie sposobami (do 100): trzy sposoby z książki, krok po kroku | POWINNA | E2 | zrobione |
+| [R-113](#r-113) | Rodzic | Eksport wybranej części materiału (obszar, tematy, filtr) z raportem jakości pytań | POWINNA | E2 | zrobione |
+| [R-114](#r-114) | Rodzic | Raport różnic materiału na serwerze względem repozytorium | MOŻE | E2 | do przeglądu |
 
 ## Szczegóły
 
@@ -2026,6 +2028,53 @@ Każdy krok sposobu to osobne pytanie z pełnym kontekstem („Sposób 1 · 24 +
 Historia:
 - 2026-12-22: utworzone na prośbę rodzica („dodawanie na 3 sposoby jak w książce”). Zrobione w wersji 1.49.0; testy `[R-112]` (MaterialGoalTest, e2e dodawanie.spec.js).
 
+### R-113
+
+**Eksport wybranej części materiału z raportem jakości**
+
+- Obszar: Rodzic (panel, zakładka „Materiał”), API
+- Priorytet: POWINNA
+- Etap: E2
+- Status: zrobione
+- Zależy od: R-95, R-96, R-99, R-103
+
+Żeby poprawić albo uzupełnić pytania z jednego obszaru czy tematu, rodzic nie musi eksportować całego materiału. W karcie „⬇️ Eksport materiału” wybiera:
+
+- **zakres:** cały materiał, obszar albo zaznaczone tematy obszaru (API przyjmuje też pojedyncze zestawy; obszary, tematy i zestawy się sumują),
+- **pytania:** wszystkie, ze zgłoszeniem 🚩 (otwartym), słabe (co najmniej 5 odpowiedzi i poniżej 60% dobrych), bez wyjaśnienia, bez trudności — filtr zostawia zestawy z choć jednym pasującym pytaniem,
+- **obrazki:** z plikami albo bez (odnośniki `[obraz sha256:…]` zostają; import przyjmie je, bo obrazki są już w magazynie).
+
+Zasady:
+
+- zestaw idzie zawsze **w całości** — paczka z częścią pytań zestawu przy ponownym imporcie oznaczyłaby pozostałe jako usunięte; import i tak rusza tylko zestawy z paczki, więc reszta materiału jest bezpieczna,
+- `obszary.json` zawiera tylko obszary i tematy eksportowanych zestawów,
+- przy zawężonym zakresie albo filtrze w paczce jest `raport.json`: dla każdego pytania liczba odpowiedzi, dobre, skuteczność w %, trudność, czy ma wyjaśnienie, zgłoszenia (powód, komentarz, stan) i czy pasuje do filtra — **zbiorczo, bez danych konkretnego ucznia**; import paczki pomija ten plik (A-03: wyniki nie mieszają się z materiałem),
+- paczka jest wysyłana strumieniowo (zestaw po zestawie), a nie składana w pamięci — ważne na Raspberry Pi 2 przy rosnącym materiale; dotyczy też pełnego eksportu,
+- nazwa pliku mówi, co jest w środku: `material-2026-12-30-it-tls-zgloszone.zip`, `material-…-wybor.zip`, `…-bez-obrazkow.zip`,
+- gdy nic nie pasuje — komunikat „Żaden zestaw nie pasuje do wybranego zakresu” (404), a nie pusty plik.
+
+API: `GET /api/material/paczka?obszar=…&temat=…&zestaw=…&filtr=zgloszone|slabe|bez-wyjasnienia|bez-trudnosci&obrazki=false` (bez parametrów — cały materiał jak dotąd).
+
+Obieg poprawek: eksport zakresu → poprawione i nowe pytania w tych samych plikach zestawów (te same `id`) → PR do `material/` w repozytorium (kontrole CI, R-98) → import na sucho pokazuje zmiany tylko w tych zestawach → „Zastosuj”.
+
+Historia:
+- 2026-12-30: utworzone na prośbę rodzica („żeby poprawić jakość pytań, dodać więcej pytań z danego obszaru, muszę wyeksportować cały materiał”), analiza A-04. Zrobione w wersji 1.51.0; testy `[R-113]` (PaczkaTest, e2e paczki.spec.js).
+
+### R-114
+
+**Raport różnic materiału na serwerze względem repozytorium**
+
+- Obszar: Rodzic (panel), CI
+- Priorytet: MOŻE
+- Etap: E2
+- Status: do przeglądu
+- Zależy od: R-95, R-113, A-04
+
+Źródłem prawdy materiału jest katalog `material/` w repozytorium (A-03, A-04). Paczka zaimportowana tylko na serwerze, bez PR, żyje wyłącznie w bazie na malince. Propozycja: w panelu raport „różnice względem repo” — zestawy, których skrót w bazie (`item_set.content_hash`) różni się od pliku w `material/` dołączonego do wydania, i zestawy, których w repo nie ma — z przyciskiem eksportu tylko tych zestawów (R-113), żeby łatwo przenieść je do PR.
+
+Historia:
+- 2026-12-30: utworzone przy analizie A-04; do decyzji, czy potrzebne.
+
 ## Analizy
 
 
@@ -2422,3 +2471,25 @@ Historia:
 - 2026-12-20: utworzone na prośbę rodzica: analiza pięciu problemów (offline poza domem, web i APK z przenoszeniem bazy, materiał jako SQL, jakość i wzbogacanie pytań, import i braki) przy założeniu „dziesiątki tysięcy pytań, często rozbudowanych o kod, diagramy i obrazki”
 - 2026-12-20: na prośbę rodzica dopisany rachunek wytrzymałości przy 100 000 pytań i progi sprzętowe (punkt 8)
 - 2026-12-20: zatwierdzona („rozpocznij realizować”); punkt 7 poprawiony po sprawdzeniu kodu — obrazki rodzica już są plikami na serwerze, BLOB-y tylko w kopii dla telefonu, a problemem jest dołączanie rysunków materiału do JAR-a i APK; kolejność zmieniona: najpierw format, paczka i magazyn obrazków; rozpisana na R-95–R-105
+
+### A-04
+
+**Praca nad jakością części materiału (eksport wybranego zakresu)**
+
+Dotyczy: R-95, R-96, R-99, R-103, R-104, A-03. Status: zatwierdzona (2026-12-30, rodzic: „sam zdecyduj”), rozpisana na R-113, R-114.
+
+Problem: żeby poprawić pytania albo dopisać nowe w jednym obszarze, trzeba było eksportować cały materiał.
+
+Stan sprawdzony w kodzie:
+- jedyny eksport to `GET /api/material/paczka` — cały materiał, składany w pamięci (`ByteArrayOutputStream`) przed wysłaniem,
+- import już jest przyrostowy: rusza tylko zestawy z paczki, pytania dopasowuje po `id`, więc paczka z częścią zestawów jest bezpieczna dla reszty,
+- w paczce nie ma tego, co najbardziej pomaga przy jakości: zgłoszeń (R-103), skuteczności pytań i informacji o brakach (R-99).
+
+Wnioski:
+1. **Pamięć malinki** — przy docelowej skali (A-03, punkt 8: setki MB z obrazkami) eksport w pamięci nie zmieści się w stercie Javy na Raspberry Pi 2 → eksport strumieniowy.
+2. **Jednostka eksportu = zestaw w całości** — filtr pytań wybiera zestawy, ale nie tnie ich, bo import uznałby pominięte pytania za usunięte (i skasował ich trudność).
+3. **Wskazówki jakości osobno od materiału** — `raport.json` w paczce, zbiorczo i bez danych ucznia, pomijany przez import.
+4. **Źródło prawdy** — zostaje repozytorium (`material/`, PR i kontrole CI), zgodnie z A-03; serwer jest kopią. Ryzyko: paczki wgrane tylko na serwerze → R-114 (raport różnic).
+
+Historia:
+- 2026-12-30: utworzone na prośbę rodzica; zatwierdzone („sam zdecyduj”) z decyzją: źródłem prawdy jest repozytorium; rozpisana na R-113 (zrobione w 1.51.0) i R-114 (do przeglądu)

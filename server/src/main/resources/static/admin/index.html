@@ -457,7 +457,7 @@ const showPrzeglad = () => pokazPrzeglad($("tab-przeglad"), { api, studentId: cu
 const zglLicznik = n => { const e = $("zglLicznik"); e.textContent = String(n); e.classList.toggle("hide", !n); };
 const showZgloszenia = () => pokazZgloszenia($("zgloszenia"), { api, onLicznik: zglLicznik });
 api("GET", "/api/zgloszenia/licznik").then(r => zglLicznik(r.nowe)).catch(() => {});
-const showPaczki = () => pokazPaczki($("paczki"), { api, obszary: tree.map(a => ({ id: a.id, name: a.name })), poZmianie: () => loadTree() });
+const showPaczki = () => pokazPaczki($("paczki"), { api, drzewo: tree, poZmianie: () => loadTree() });
 
 /* ---------- formularz celu (R-59): Preact, admin/formularz-celu.js ---------- */
 const showGoalForm = () => {
