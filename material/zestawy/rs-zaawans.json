@@ -119,16 +119,16 @@
     },
     {
       "id": "Jak API chroni się przed zalewem żądań?→limitem żądań (rate limiting) z kodem 429 i nagłówkiem Retry-After",
-      "tresc": "Jak API chroni się przed zalewem żądań?",
+      "tresc": "Jeden klient wysyła do API setki żądań na sekundę i spowalnia serwer wszystkim innym. Jak API się przed tym broni?",
       "odpowiedzi": [
         "limitem żądań: 429 i Retry-After"
       ],
       "bledne": [
-        "odcięciem całej sieci",
-        "zwracaniem kodu 500",
-        "wyłączeniem HTTPS"
+        "odcina całą sieć klienta na stałe",
+        "odpowiada kodem 500 na każde żądanie",
+        "wyłącza HTTPS dla tego klienta"
       ],
-      "wyjasnienie": "nagłówki RateLimit mówią klientowi, ile zostało",
+      "wyjasnienie": "Limit żądań (rate limiting), np. 100 na minutę na klienta. Po przekroczeniu serwer odpowiada 429 Too Many Requests i nagłówkiem Retry-After: 30 („spróbuj za 30 s”). Nagłówki RateLimit-* mówią klientowi, ile żądań mu zostało, zanim dostanie 429.",
       "trudnosc": 86
     },
     {

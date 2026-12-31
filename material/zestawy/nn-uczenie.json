@@ -35,7 +35,7 @@
     },
     {
       "id": "it-nn-uczenie-03",
-      "tresc": "Błędy dwóch przykładów to 1 i −3. Ile wynosi MSE?",
+      "tresc": "Sieć pomyliła się w dwóch przykładach: raz o 1 (za dużo), raz o −3 (za mało). Ile wynosi MSE, czyli średni błąd kwadratowy?",
       "odpowiedzi": [
         "5"
       ],
@@ -44,7 +44,7 @@
         "4",
         "−1"
       ],
-      "wyjasnienie": "MSE = średnia kwadratów: (1² + (−3)²) / 2 = (1 + 9) / 2 = 5.",
+      "wyjasnienie": "Trzy kroki: 1) każdy błąd do kwadratu: 1² = 1, (−3)² = 9 (kwadrat usuwa minus i mocniej karze duże pomyłki); 2) suma: 1 + 9 = 10; 3) średnia: 10 / 2 = 5.",
       "trudnosc": 20
     },
     {
@@ -77,7 +77,7 @@
     },
     {
       "id": "it-nn-uczenie-06",
-      "tresc": "Co pokazuje gradient straty względem wagi?",
+      "tresc": "Gradient straty względem wagi mówi nam…",
       "odpowiedzi": [
         "w którą stronę i jak mocno strata rośnie"
       ],
@@ -86,12 +86,12 @@
         "jaką wartość ma waga po uczeniu",
         "czy dane są poprawne"
       ],
-      "wyjasnienie": "Gradient to nachylenie. Idziemy w przeciwną stronę, żeby strata malała. [obraz sha256:ef0998985965e7c77965b53856dcb7350b17b8d2d27a01f9d9297c104d9ff9f6.svg]",
+      "wyjasnienie": "Gradient to nachylenie krzywej straty w miejscu, gdzie stoi waga. Przykład: strata L(w) = (w − 1)², waga w = 3, strata 4. Przesuń wagę o 0,1: przy w = 3,1 strata = 4,41, czyli wzrosła o 0,41. Wzrost na jednostkę wagi ≈ 0,41 / 0,1 ≈ 4 — to gradient. Dodatni: strata rośnie w prawo, więc idziemy w lewo. [obraz sha256:5960ae8b31e0ef251faddd4d98408a21613bf328da38b23c6e957806d691a99f.svg]",
       "trudnosc": 25
     },
     {
       "id": "it-nn-uczenie-07",
-      "tresc": "W = 3, gradient = 4, współczynnik uczenia η = 0,1. Ile wynosi waga po kroku spadku gradientu? [obraz sha256:ef0998985965e7c77965b53856dcb7350b17b8d2d27a01f9d9297c104d9ff9f6.svg]",
+      "tresc": "Krzywa na obrazku to strata dla różnych wartości wagi, L(w) = (w − 1)². Waga w = 3, gradient w tym miejscu = 4, współczynnik uczenia η = 0,1. Ile wynosi waga po jednym kroku spadku gradientu? [obraz sha256:5960ae8b31e0ef251faddd4d98408a21613bf328da38b23c6e957806d691a99f.svg]",
       "odpowiedzi": [
         "2,6"
       ],
@@ -100,7 +100,7 @@
         "2,9",
         "−1"
       ],
-      "wyjasnienie": "w_nowe = w − η · gradient = 3 − 0,1 · 4 = 3 − 0,4 = 2,6.",
+      "wyjasnienie": "Skąd krzywa: liczymy stratę dla każdej możliwej wagi — tu L(w) = (w − 1)², najmniejsza przy w = 1. Krok: w_nowe = w − η · gradient = 3 − 0,1 · 4 = 3 − 0,4 = 2,6. Strata spadła z 4 do 2,56 — bliżej dna.",
       "trudnosc": 25
     },
     {
@@ -259,16 +259,16 @@
     },
     {
       "id": "it-nn-uczenie-19",
-      "tresc": "Strata treningowa przez 20 epok stoi w miejscu na wysokim poziomie. Co sprawdzić najpierw?",
+      "tresc": "Uczysz sieć 20 epok, a strata treningowa ani drgnie — wciąż jest wysoka. Co sprawdzić najpierw?",
       "odpowiedzi": [
-        "czy model nauczy się na pamięć jednej paczki"
+        "czy model zapamięta jedną małą paczkę danych"
       ],
       "bledne": [
-        "czy zbiór testowy jest duży",
-        "czy sieć ma za mało epok",
-        "czy wykres ma dobrą skalę"
+        "czy zbiór testowy jest wystarczająco duży",
+        "czy wystarczy dołożyć kolejne 20 epok",
+        "czy wykres straty ma dobrą skalę osi"
       ],
-      "wyjasnienie": "Test „przeucz jedną paczkę”: jeśli nawet 32 przykładów nie zapamięta, to błąd w kodzie (zła strata, brak kroku optymalizatora, złe etykiety).",
+      "wyjasnienie": "Jak z uczniem: jeśli nie potrafi wykuć nawet jednej kartki, to problem nie jest w ilości materiału, tylko coś przeszkadza w nauce. Ucz sieć w kółko na jednej paczce (np. 32 przykłady). Strata spada do zera → kod działa. Stoi → błąd w kodzie: zła strata, brak kroku optymalizatora albo złe etykiety. [obraz sha256:51fe7b556517a63e374fc0ad89a23b5aade5b37745313f78064b9448d326de87.svg]",
       "trudnosc": 40
     },
     {
@@ -289,6 +289,62 @@
         "tekst": "x, y = 2.0, 4.0\nw, lr = 3.0, 0.1\npred = w * x                # 6.0\ngrad = 2 * (pred - y) * x   # pochodna (w*x - y)**2 po w\nw = w - lr * grad",
         "kompiluj": false
       }
+    },
+    {
+      "id": "it-nn-uczenie-21",
+      "tresc": "Sieć przewidziała 5 i 2, a poprawne wartości to 4 i 4. Ile wynosi MSE?",
+      "odpowiedzi": [
+        "2,5"
+      ],
+      "bledne": [
+        "1,5",
+        "3",
+        "5"
+      ],
+      "wyjasnienie": "Błędy: 5 − 4 = 1 i 2 − 4 = −2. Kwadraty: 1 i 4. Średnia: (1 + 4) / 2 = 2,5.",
+      "trudnosc": 24
+    },
+    {
+      "id": "it-nn-uczenie-22",
+      "tresc": "Strata to L(w) = (w − 1)², a jej gradient to 2 · (w − 1). Ile wynosi gradient przy w = 3? [obraz sha256:5960ae8b31e0ef251faddd4d98408a21613bf328da38b23c6e957806d691a99f.svg]",
+      "odpowiedzi": [
+        "4"
+      ],
+      "bledne": [
+        "2",
+        "6",
+        "−4"
+      ],
+      "wyjasnienie": "2 · (3 − 1) = 2 · 2 = 4. Dodatni gradient: w prawo strata rośnie, więc krok wagi idzie w lewo, w stronę minimum (w = 1).",
+      "trudnosc": 30
+    },
+    {
+      "id": "it-nn-uczenie-23",
+      "tresc": "Przy wadze w = 3 strata wynosi 4, a przy w = 3,1 wynosi 4,41. Ile w przybliżeniu wynosi gradient?",
+      "odpowiedzi": [
+        "4,1"
+      ],
+      "bledne": [
+        "0,41",
+        "41",
+        "0,1"
+      ],
+      "wyjasnienie": "Gradient ≈ zmiana straty / zmiana wagi = (4,41 − 4) / (3,1 − 3) = 0,41 / 0,1 = 4,1. Im mniejsze przesunięcie, tym bliżej dokładnej wartości 4.",
+      "trudnosc": 35
+    },
+    {
+      "id": "it-nn-uczenie-24",
+      "tresc": "Waga w = 0, gradient = −2, współczynnik uczenia η = 0,5. Ile wynosi waga po kroku spadku gradientu?",
+      "odpowiedzi": [
+        "1"
+      ],
+      "bledne": [
+        "−1",
+        "0,5",
+        "−2"
+      ],
+      "wyjasnienie": "w_nowe = w − η · gradient = 0 − 0,5 · (−2) = 0 + 1 = 1. Ujemny gradient → minus razy minus daje plus, więc waga rośnie.",
+      "trudnosc": 32
     }
   ]
 }
