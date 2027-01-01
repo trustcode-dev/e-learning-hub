@@ -19,19 +19,7 @@ test("[R-116] klucz dostępu: dodanie w panelu, logowanie odciskiem palca bez ha
   const karta = page.locator("#kluczeKarta");
   await expect(karta).toBeVisible();
   const nazwa = "Czytnik e2e " + Date.now();
-  page.on("console", m => console.log("[konsola]", m.type(), m.text()));
-  page.on("pageerror", e => console.log("[błąd strony]", e.message));
   await karta.locator("#kluczNazwa").fill(nazwa);
-  // diagnostyka: co zasłania albo chowa przycisk
-  console.log("[diag]", JSON.stringify(await page.evaluate(() => {
-    const b = document.getElementById("kluczDodaj");
-    const chain = [];
-    for (let e = b; e; e = e.parentElement) {
-      const cs = getComputedStyle(e);
-      chain.push(`${e.tagName}#${e.id}.${e.className} d=${cs.display} v=${cs.visibility} w=${e.getBoundingClientRect().width}`);
-    }
-    return { hash: location.hash, url: location.href, chain };
-  })));
   await karta.locator("#kluczDodaj").click();
   await expect(karta.locator("#kluczMsg")).toContainText("Gotowe");
   const wpis = karta.locator("[data-klucz]", { hasText: nazwa });

@@ -55,7 +55,7 @@ function Klucze() {
     ${lista && lista.length === 0 && html`<p class="soft" id="kluczPusto">Nie ma jeszcze żadnego klucza.</p>`}
     ${obslugiwane() && html`<div class="row">
       <input id="kluczNazwa" maxlength="60" value=${nazwa} onInput=${e => setNazwa(e.currentTarget.value)}
-        aria-label="Nazwa klucza, np. Telefon taty" style="max-width:260px">
+        aria-label="Nazwa klucza, np. Telefon taty" style="max-width:260px" />
       <button class="go" id="kluczDodaj" disabled=${czeka} onClick=${dodajKlucz}>👆 Dodaj to urządzenie</button></div>`}
     ${msg && html`<p class=${"msg " + (msg.ok ? "ok" : "err")} id="kluczMsg" aria-live="polite">${msg.t}</p>`}
   </section>`;
