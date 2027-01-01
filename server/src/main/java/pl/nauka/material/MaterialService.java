@@ -30,9 +30,15 @@ public class MaterialService {
     /** Kod przy pytaniu (R-95): pokazywany jako blok kodu pod treścią. */
     public record Kod(String jezyk, String tekst) {}
 
-    public record ItemDto(String key, String question, List<String> answers, List<String> wrong, String hint, boolean reversed, Kod kod) {
+    /** multi (R-118): pytanie wielokrotnego wyboru — dobre są wszystkie answers naraz. */
+    public record ItemDto(String key, String question, List<String> answers, List<String> wrong, String hint, boolean reversed, Kod kod,
+                          boolean multi) {
         public ItemDto(String key, String question, List<String> answers, List<String> wrong, String hint, boolean reversed) {
-            this(key, question, answers, wrong, hint, reversed, null);
+            this(key, question, answers, wrong, hint, reversed, null, false);
+        }
+
+        public ItemDto(String key, String question, List<String> answers, List<String> wrong, String hint, boolean reversed, Kod kod) {
+            this(key, question, answers, wrong, hint, reversed, kod, false);
         }
     }
 
@@ -82,9 +88,9 @@ public class MaterialService {
         List<ItemDto> out = new ArrayList<>();
         for (String setId : setIds) {
             out.addAll(jdbc.query(
-                "SELECT item_key, question, answers, wrong, hint, reversed, kod FROM item WHERE set_id = ? ORDER BY ord",
+                "SELECT item_key, question, answers, wrong, hint, reversed, kod, multi FROM item WHERE set_id = ? ORDER BY ord",
                 (rs, n) -> new ItemDto(rs.getString(1), rs.getString(2), readList(rs.getString(3)),
-                    readList(rs.getString(4)), rs.getString(5), rs.getInt(6) == 1, readKod(rs.getString(7))),
+                    readList(rs.getString(4)), rs.getString(5), rs.getInt(6) == 1, readKod(rs.getString(7)), rs.getInt(8) == 1),
                 setId));
         }
         return out;
@@ -126,7 +132,7 @@ public class MaterialService {
         SetParser.Result parsed = SetParser.parse(text, reverse);
         upsertSet(id, topicId, name, reverse, text, sort);
         replaceItems(id, parsed.items().stream()
-            .map(i -> new ItemDto(i.key(), i.question(), i.answers(), i.wrong(), i.hint(), i.reversed())).toList());
+            .map(i -> new ItemDto(i.key(), i.question(), i.answers(), i.wrong(), i.hint(), i.reversed(), null, i.multi())).toList());
         return parsed;
     }
 
@@ -162,10 +168,10 @@ public class MaterialService {
         jdbc.update("DELETE FROM item WHERE set_id = ?", setId);
         for (int ord = 0; ord < nowe.size(); ord++) {
             ItemDto i = nowe.get(ord);
-            jdbc.update("INSERT INTO item(set_id, item_key, content_key, ord, question, answers, wrong, hint, reversed) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            jdbc.update("INSERT INTO item(set_id, item_key, content_key, ord, question, answers, wrong, hint, reversed, multi) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 setId, ids.get(ord), i.key(), ord, i.question(), write(i.answers()), write(i.wrong()),
-                i.hint() == null ? "" : i.hint(), i.reversed() ? 1 : 0);
+                i.hint() == null ? "" : i.hint(), i.reversed() ? 1 : 0, i.multi() ? 1 : 0);
         }
     }
 

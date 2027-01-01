@@ -131,6 +131,8 @@ Wersja: **0.36** (2026-12-20) · implementacja E1: `apps/angielski/`, `apps/podz
 | [R-115](#r-115) | Rodzic | Podgląd importu paczki: treść zmian „było / jest” | POWINNA | E2 | zrobione |
 | [R-116](#r-116) | Rodzic | Logowanie do panelu odciskiem palca (klucze dostępu, passkeys) | POWINNA | E2 | zrobione |
 | [R-117](#r-117) | Rodzic, Materiał | Laboratorium kluczy („silnik pod szybką”) i materiał o passkeys / WebAuthn | POWINNA | E2 | zrobione |
+| [R-118](#r-118) | Uczeń, Materiał | Pytania wielokrotnego wyboru: „Zaznacz N odpowiedzi”, wszystko albo nic | POWINNA | E2 | zrobione |
+| [R-119](#r-119) | Uczeń | Fiszki: odwracanie kart i samoocena, bez wpływu na zaliczenie celu | POWINNA | E2 | zatwierdzone |
 
 ## Szczegóły
 
@@ -2149,6 +2151,48 @@ Materiał: nowy temat `it-webauthn` („Bezpieczeństwo · Passkeys i WebAuthn�
 
 Historia:
 - 2027-01-01: utworzone na prośbę rodzica („ten case z logowaniem kluczami należy ubrać w materiał do testu albo opis — odkryj, jak to działa, jak silnik z przezroczystą pokrywą”). Zrobione w wersji 1.54.0; testy `[R-117]` (KluczeDostepuTest, e2e klucze.spec.js).
+
+### R-118
+
+**Pytania wielokrotnego wyboru**
+
+- Obszar: Uczeń (Ćwicz, nauka przez API), Materiał, Rodzic (edytor zestawów)
+- Priorytet: POWINNA
+- Etap: E2
+- Status: zrobione
+- Zależy od: R-56, R-95, R-71
+
+Pytanie może mieć kilka dobrych odpowiedzi naraz; uczeń zaznacza **wszystkie** (decyzje rodzica z 2027-01-01):
+
+- **punktacja „wszystko albo nic”:** dobrze tylko przy dokładnie wszystkich dobrych i żadnej złej — w nauce, teście, gwiazdkach i postępie tak jak zwykłe pytanie,
+- **podpowiedź liczby:** „Zaznacz 2 odpowiedzi, potem „Sprawdź””; przycisk „Sprawdź ✓” aktywny dopiero przy właściwej liczbie zaznaczeń,
+- zawsze odpowiada się zaznaczaniem, niezależnie od sposobu odpowiadania w celu (jak słuchanie i zegar),
+- opcje: wszystkie dobre i błędne, razem do 6 na ekranie (co najmniej 2 błędne, gdy są), wymieszane,
+- po sprawdzeniu: zielone — dobre zaznaczone, czerwone — złe zaznaczone, przerywana zielona ramka — dobre przeoczone; w nauce po błędzie poprawka (złe opcje wyłączone, zaznaczenie od nowa), wzór pokazuje wszystkie dobre po przecinku (także w „Poznaj” i na liście „Do powtórki”),
+- materiał: pole `"wielokrotny": true` w formacie kanonicznym (`odpowiedzi` = wszystkie dobre), w formacie tekstowym dobre rozdzielone „ & ” (`Ssaki? = pies & kot | wróbel, karp`); „/” dalej oznacza zamienniki jednej odpowiedzi; bez pytania odwrotnego,
+- kontrole (import paczki, CI, edytor): co najmniej 2 dobre i 1 błędna, razem najwyżej 8 opcji, bez powtórzeń, bez `odwrotne`,
+- baza: kolumna `item.multi` (migracja V10); API nauki: `sposob: "wiele"` i `ile`, odpowiedź `{"odpowiedz": "pies | kot"}` (kolejność i wielkość liter bez znaczenia),
+- przykład w materiale: 3 pytania w „WebAuthn od środka” (pola clientDataJSON, flagi synchronizacji, co zapisuje serwer).
+
+Apka na Androida (repo `android-training-app`) czyta kolumnę `multi` dopiero po aktualizacji; do tego czasu pokaże takie pytanie jak zwykły wybór z pierwszą dobrą odpowiedzią.
+
+Historia:
+- 2027-01-01: utworzone na prośbę rodzica („czy możemy wprowadzić w testach testy wielokrotnego wyboru?”); decyzje: zaznacz wszystkie, wszystko albo nic, z liczbą dobrych. Zrobione w wersji 1.55.0; testy `[R-118]` (SetParserTest, MaterialKanonTest, LearnApiTest, e2e wielokrotny.spec.js).
+
+### R-119
+
+**Fiszki**
+
+- Obszar: Uczeń (Ćwicz)
+- Priorytet: POWINNA
+- Etap: E2
+- Status: zatwierdzone
+- Zależy od: R-118
+
+Trzeci sposób pracy z pytaniami celu obok nauki i testu: „🃏 Fiszki”. Przód karty — pytanie; stuknięcie albo spacja odwraca kartę: odpowiedź, wyjaśnienie, obrazek i kod. Samoocena: „😕 Nie wiedziałem”, „🤔 Prawie”, „😎 Wiedziałem”; karty „nie wiedziałem” wracają w tej samej serii po kilku innych. Na końcu podsumowanie i lista do powtórki z przejściem do nauki. Samoocena wpływa tylko na kolejność powtórek w nauce — nie liczy się do „poznanych”, gwiazdek ani celu.
+
+Historia:
+- 2027-01-01: zaproponowane przez Claude na pytanie rodzica „co myślisz o dorzuceniu funkcjonalności fiszek?”; zatwierdzone („Tak”).
 
 ## Analizy
 

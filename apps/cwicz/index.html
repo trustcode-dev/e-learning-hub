@@ -45,6 +45,12 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .transcript{font-size:17px;font-weight:500;line-height:1.5;background:var(--bg);border-radius:12px;padding:10px 14px;margin:0 0 14px;color:var(--ink)}
 .transcript::before{content:"Tekst nagrania: ";font-weight:800;color:var(--soft)}
 .choice.good:disabled{opacity:1}
+/* R-118: wielokrotny wybór — zaznaczone, przeoczone dobre */
+.choice.sel{outline:3px solid var(--blu);outline-offset:-3px;background:color-mix(in srgb,var(--blu) 16%,var(--bg))}
+.choice.multi::before{content:"☐ ";font-weight:700}
+.choice.multi.sel::before,.choice.multi.good::before{content:"☑ "}
+.choice.missed{outline:3px dashed var(--grn);outline-offset:-3px;opacity:1}
+.multiinfo{font-weight:700;margin:0 0 8px;color:var(--blu)}
 .go{background:var(--grn);color:#fff;box-shadow:0 4px 0 #1d7a35;width:100%;font-size:22px;display:block;text-align:center;text-decoration:none;border-radius:16px;padding:12px 16px}
 .row{display:flex;gap:10px;flex-wrap:wrap}
 .row>*{flex:1}
@@ -153,7 +159,9 @@ button.zglos{background:none;box-shadow:none;color:var(--soft);font-size:15px;fo
     <div class="card hide" id="quiz">
       <div class="q" id="q"></div>
       <div class="skroty hide" id="qSkroty"></div>
+      <p class="multiinfo hide" id="multiInfo"></p>
       <div class="choices" id="choices"></div>
+      <button type="button" id="multiOk" class="go hide" style="margin-top:12px" disabled>Sprawdź ✓</button>
       <form id="typeForm" class="row hide" autocomplete="off">
         <input id="typeIn" aria-label="Twoja odpowiedź" autocapitalize="off" spellcheck="false">
         <button class="go" style="width:auto;flex:0 0 auto">OK</button>
@@ -806,7 +814,7 @@ function showIntro() {
   renderStatus();
   $("introCount").textContent = `nowe pytanie ${G.introAt + 1} z ${G.introTotal}`;
   showTranscript = true;
-  const q = qHtml(it.question), a = `<span class="gap ok">${optHtml(it.answers[0])}</span>`;
+  const q = qHtml(it.question), a = `<span class="gap ok">${wzorHtml(it)}</span>`;
   $("introQ").innerHTML = (q.includes("___") ? q.replace(/___/g, a) : q + " → " + a) + (isSetQ(it) ? ansClock(it, false) : "");
   $("introQ").insertAdjacentHTML("beforeend", kodHtml(it));
   $("introHint").innerHTML = hintHtml(it.hint);
@@ -893,7 +901,20 @@ function next() {
     || (how === "mieszane" && (G.mode === "test" ? Math.random() < 0.5 : level < O.typeFromLevel)));
   if (listen) setTimeout(() => playListen(cur, 0.9, $("q").querySelector(".lis")), 250);
   $("clockForm").classList.toggle("hide", !isSetQ(cur));
-  if (isSetQ(cur)) {
+  $("multiInfo").classList.add("hide"); $("multiOk").classList.add("hide");
+  if (cur.multi) {
+    // R-118: zaznacz wszystkie dobre — zawsze opcje, niezależnie od sposobu odpowiadania w celu
+    $("typeForm").classList.add("hide");
+    const opts = opcjeWiele(cur);
+    $("choices").classList.remove("pics");
+    $("choices").innerHTML = opts.map(o => `<button class="choice multi" aria-pressed="false" data-v="${esc(o)}">${optHtml(o)}</button>`).join("");
+    $("choices").classList.remove("hide");
+    $("multiInfo").textContent = `Zaznacz ${cur.answers.length} ${odm(cur.answers.length)}, potem „Sprawdź”.`;
+    $("multiInfo").classList.remove("hide");
+    $("multiOk").disabled = true; $("multiOk").classList.remove("hide");
+    pokazSkroty($("qSkroty"), cur, opts, false);
+    $("choices").querySelector("button").focus();
+  } else if (isSetQ(cur)) {
     // R-67: zawsze ustawianie wskazówek, niezależnie od sposobu odpowiadania w celu
     $("typeForm").classList.add("hide");
     $("choices").classList.add("hide"); $("choices").innerHTML = "";
@@ -911,6 +932,34 @@ function next() {
     $("choices").classList.add("hide"); $("choices").innerHTML = "";
     $("typeForm").classList.remove("hide"); $("typeIn").value = ""; $("typeIn").disabled = false; $("typeIn").focus();
   }
+}
+
+/* ---------- R-118: wielokrotny wybór („zaznacz wszystkie dobre”, wszystko albo nic) ---------- */
+const WIELE_SEP = " | ";
+/** Wzorcowa odpowiedź do pokazania: pierwsza albo wszystkie dobre przy wielokrotnym wyborze. */
+const wzor = it => it.multi ? it.answers.join(", ") : it.answers[0];
+const wzorHtml = it => it.multi ? it.answers.map(optHtml).join(", ") : optHtml(it.answers[0]);
+const odm = n => n === 1 ? "odpowiedź" : n < 5 ? "odpowiedzi" : "odpowiedzi";
+/** Opcje: wszystkie dobre + błędne (razem do 6, co najmniej 2 błędne, gdy są), wymieszane. Ta sama zasada na serwerze. */
+function opcjeWiele(it) {
+  const zle = shuffle([...it.wrong]);
+  const ile = Math.max(Math.min(2, zle.length), Math.min(zle.length, 6 - it.answers.length));
+  return shuffle([...it.answers, ...zle.slice(0, ile)]);
+}
+const wybraneWiele = () => [...$("choices").querySelectorAll("button.sel")].map(b => /** @type {HTMLElement} */ (b).dataset.v || "");
+const dobraWiele = (it, v) => {
+  const a = new Set(it.answers.map(x => x.trim().toLowerCase()));
+  const w = new Set(String(v).split("|").map(x => x.trim().toLowerCase()).filter(Boolean));
+  return a.size === w.size && [...a].every(x => w.has(x));
+};
+/** Po sprawdzeniu: zielone dobre zaznaczone, czerwone złe zaznaczone, przerywana ramka — dobre przeoczone. */
+function oznaczWiele() {
+  $("choices").querySelectorAll("button").forEach(b => {
+    const v = /** @type {HTMLElement} */ (b).dataset.v || "", dobra = cur.answers.includes(v), zazn = b.classList.contains("sel");
+    b.classList.toggle("good", dobra && zazn);
+    b.classList.toggle("badc", !dobra && zazn);
+    b.classList.toggle("missed", dobra && !zazn);
+  });
 }
 
 /** Porównanie odpowiedzi (R-56, ustawienia celu): wielkość liter, znaki na końcu, polskie litery, jedna literówka;
@@ -936,7 +985,7 @@ function oneTypo(a, b) {
 }
 const sameAnswer = (a, v) => sameAnswer0(a, v) || (O.acceptNoPolish && bare(a) === bare(v))
   || (O.allowTypo && (O.acceptNoPolish ? oneTypo(bare(a), bare(v)) : oneTypo(canon(a), canon(v))));
-const spellNote = v => isSetQ(cur) ? "" : cur.answers.some(a => sameAnswer0(a, v)) ? "" : `<small>Pisze się: <b>${esc(cur.answers.find(a => sameAnswer(a, v)) || cur.answers[0])}</b></small>`;
+const spellNote = v => isSetQ(cur) || cur.multi ? "" : cur.answers.some(a => sameAnswer0(a, v)) ? "" : `<small>Pisze się: <b>${esc(cur.answers.find(a => sameAnswer(a, v)) || cur.answers[0])}</b></small>`;
 /** Podpowiedź, gdy odpowiedź odrzuciło tylko ustawienie rodzica (wielkie litery, znak na końcu, polskie litery). */
 function whyWrong(v) {
   const lo = s => String(s).toLowerCase().replace(/\s+/g, " ").trim(), np = s => s.replace(/[.!?,;:]+$/g, "").trim();
@@ -948,7 +997,7 @@ function whyWrong(v) {
   }
   return "";
 }
-const isRight = v => isSetQ(cur)
+const isRight = v => cur.multi ? dobraWiele(cur, v) : isSetQ(cur)
   ? cur.answers.some(a => clockAt(a) !== null && clockAt(a) === clockAt(v))   // R-67: tarcza 12-godzinna
   : cur.answers.some(a => sameAnswer(a, v));
 
@@ -973,7 +1022,7 @@ function answer(v, btn) {
       return;
     }
     if (btn) btn.classList.add("good");
-    showQ(cur, cur.answers[0]);
+    showQ(cur, wzor(cur));
     $("fb").className = "fb ok"; $("fb").textContent = "Tak, teraz dobrze. Wróci jeszcze za chwilę.";
     lockInputs(); $("nextBtn").classList.remove("hide"); $("nextBtn").focus(); afterAnswer(true); pokazWynik();
     return;
@@ -989,9 +1038,9 @@ function answer(v, btn) {
     if (ok) G.good++; else G.mistakes.push(cur);
     saveTest();
     if (btn) btn.classList.add(ok ? "good" : "badc");
-    showQ(cur, cur.answers[0]);
+    showQ(cur, wzor(cur));
     $("fb").className = "fb " + (ok ? "ok" : "no");
-    $("fb").innerHTML = ok ? "Dobrze!" + spellNote(v) : `Źle. Poprawnie: <b>${optHtml(cur.answers[0])}</b>` + (isSetQ(cur) ? `<small>Twój zegar: ${esc(v)}</small>` + ansClock(cur) : btn ? "" : (w => w ? `<small>${w}</small>` : "")(whyWrong(v)));
+    $("fb").innerHTML = ok ? "Dobrze!" + spellNote(v) : `Źle. Poprawnie: <b>${wzorHtml(cur)}</b>` + (isSetQ(cur) ? `<small>Twój zegar: ${esc(v)}</small>` + ansClock(cur) : btn ? "" : (w => w ? `<small>${w}</small>` : "")(whyWrong(v)));
     $("fb").classList.remove("hide");
     lockInputs(); $("nextBtn").classList.remove("hide"); $("nextBtn").focus(); afterAnswer(); pokazWynik();
     return;
@@ -1000,7 +1049,7 @@ function answer(v, btn) {
   if (ok) {
     G.good++; G.streak.set(cur, G.streak.get(cur) + 1);
     if (btn) btn.classList.add("good");
-    showQ(cur, cur.answers[0]);
+    showQ(cur, wzor(cur));
     $("fb").className = "fb ok";
     $("fb").innerHTML = G.streak.get(cur) >= G.need
       ? "Dobrze! To pytanie zaliczone ✓" + (nowLearned ? "<small>Poznane w trybie nauki.</small>" : "")
@@ -1016,8 +1065,16 @@ function answer(v, btn) {
     const tr = $("q").querySelector(".transcript"); if (tr) tr.classList.remove("hide");
     $("fb").className = "fb no";
     const set = isSetQ(cur);
-    $("fb").innerHTML = `Poprawnie: <b>${optHtml(cur.answers[0])}</b>${set ? `<small>Twój zegar pokazuje ${esc(v)}.</small>` + ansClock(cur) : ""}${!btn && !set && whyWrong(v) ? `<small>${whyWrong(v)}</small>` : ""}${cur.hint ? `<small>${hintHtml(cur.hint)}</small>` : ""}<small>Popraw: ${set ? "ustaw wskazówki jeszcze raz i kliknij „Sprawdź”" : $("typeForm").classList.contains("hide") ? "kliknij dobrą odpowiedź" : "wpisz dobrą odpowiedź"}.</small>`;
+    $("fb").innerHTML = `Poprawnie: <b>${wzorHtml(cur)}</b>${set ? `<small>Twój zegar pokazuje ${esc(v)}.</small>` + ansClock(cur) : ""}${!btn && !set && whyWrong(v) ? `<small>${whyWrong(v)}</small>` : ""}${cur.hint ? `<small>${hintHtml(cur.hint)}</small>` : ""}<small>Popraw: ${set ? "ustaw wskazówki jeszcze raz i kliknij „Sprawdź”" : $("typeForm").classList.contains("hide") ? (cur.multi ? "zaznacz wszystkie dobre i kliknij „Sprawdź”" : "kliknij dobrą odpowiedź") : "wpisz dobrą odpowiedź"}.</small>`;
     if (!$("typeForm").classList.contains("hide")) { $("typeIn").value = ""; $("typeIn").focus(); }
+    else if (cur.multi) {
+      // poprawka: złe opcje wyłączone, zaznaczenie od nowa
+      $("choices").querySelectorAll("button").forEach(b => {
+        b.classList.remove("sel", "good", "badc", "missed"); b.setAttribute("aria-pressed", "false");
+        if (!cur.answers.includes(b.dataset.v)) b.disabled = true;
+      });
+      $("multiOk").disabled = true;
+    }
     else $("choices").querySelectorAll("button").forEach(b => { if (!isRight(b.dataset.v)) b.disabled = true; });
   }
   $("fb").classList.remove("hide");  pokazWynik();
@@ -1037,11 +1094,29 @@ function pokazWynik() {
 
 function lockInputs() {
   $("choices").querySelectorAll("button").forEach(b => b.disabled = true);
+  $("multiOk").disabled = true;
   if (CL && isSetQ(cur)) { CL.locked = true; CL.drag = null; drawSetClock(); }
   $("typeIn").disabled = true;
 }
 
-$("choices").onclick = e => { const b = e.target.closest("button"); if (b && !b.disabled) answer(b.dataset.v, b); };
+$("choices").onclick = e => {
+  const b = e.target.closest("button");
+  if (!b || b.disabled) return;
+  if (cur && cur.multi) {   // R-118: zaznaczanie; odpowiedź dopiero po „Sprawdź”
+    const on = !b.classList.contains("sel");
+    b.classList.toggle("sel", on); b.setAttribute("aria-pressed", String(on));
+    $("multiOk").disabled = wybraneWiele().length !== cur.answers.length;
+    return;
+  }
+  answer(b.dataset.v, b);
+};
+$("multiOk").onclick = () => {
+  if (!cur || !cur.multi) return;
+  const v = wybraneWiele().join(WIELE_SEP);
+  const bylaPoprawka = cur.fixing;
+  answer(v, document.createElement("button"));   // przycisk-atrapa: wybór z opcji, bez uwag o pisowni
+  if (!bylaPoprawka || isRight(v)) oznaczWiele();
+};
 $("typeForm").onsubmit = e => { e.preventDefault(); const v = $("typeIn").value; if (v.trim()) answer(v); };
 $("nextBtn").onclick = () => { stopListening(); sayToken++; clearSay($("quizSay")); next(); };
 $("againBtn").onclick = () => { zapomnijKoniec(); start(); };
@@ -1102,7 +1177,7 @@ function finish() {
     else $("againBtn").textContent = "Następna runda";
   }
   $("endMistakes").innerHTML = g.mistakes.length
-    ? "Do powtórki:<br>" + g.mistakes.map(m => `${qHtml(m.question, true)} → <b>${optHtml(m.answers[0])}</b>`).join("<br>") : "";
+    ? "Do powtórki:<br>" + g.mistakes.map(m => `${qHtml(m.question, true)} → <b>${wzorHtml(m)}</b>`).join("<br>") : "";
   ($("testBtn").classList.contains("hide") ? $("againBtn") : $("testBtn")).focus();
   zapamietajKoniec();
 }

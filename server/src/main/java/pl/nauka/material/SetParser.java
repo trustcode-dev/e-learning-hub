@@ -9,11 +9,19 @@ import java.util.regex.Pattern;
 /**
  * Parser formatu importu (R-01, R-02) — ten sam co w apps/angielski:
  * {@code pytanie = odp1 / odp2 | błędna1, błędna2 ; podpowiedź}.
+ * R-118: wielokrotny wybór — dobre odpowiedzi rozdzielone „ & ” (trzeba zaznaczyć wszystkie):
+ * {@code Które flagi są w authenticatorData? = UP & UV | XY, ZZ ; wyjaśnienie}.
  * Puste linie oraz zaczynające się od // lub # są pomijane.
  */
 public final class SetParser {
 
-    public record Item(String key, String question, List<String> answers, List<String> wrong, String hint, boolean reversed) {}
+    public record Item(String key, String question, List<String> answers, List<String> wrong, String hint, boolean reversed, boolean multi) {
+        public Item(String key, String question, List<String> answers, List<String> wrong, String hint, boolean reversed) {
+            this(key, question, answers, wrong, hint, reversed, false);
+        }
+    }
+
+    private static final Pattern MULTI = Pattern.compile("\\s&\\s");
 
     public record LineError(int line, String text, String why) {}
 
@@ -49,11 +57,16 @@ public final class SetParser {
             String wrongPart = "";
             int bar = rest.indexOf('|');
             if (bar >= 0) { wrongPart = rest.substring(bar + 1).trim(); rest = rest.substring(0, bar).trim(); }
-            List<String> answers = split(rest, "/");
+            boolean multi = MULTI.matcher(rest).find();
+            List<String> answers = multi ? Arrays.stream(MULTI.split(rest)).map(String::trim).filter(x -> !x.isEmpty()).toList() : split(rest, "/");
             List<String> wrong = wrongPart.isEmpty() ? List.of() : split(wrongPart, ",");
             if (q.isEmpty() || answers.isEmpty()) { errors.add(new LineError(ln + 1, line, "puste pytanie albo odpowiedź")); continue; }
-            items.add(new Item(key(q, answers.get(0)), q, answers, wrong, hint, false));
-            if (reverse && !q.contains("___")) {
+            if (multi && (answers.size() < 2 || wrong.isEmpty())) {
+                errors.add(new LineError(ln + 1, line, "wielokrotny wybór: co najmniej 2 dobre (rozdzielone „ & ”) i 1 błędna po „|”"));
+                continue;
+            }
+            items.add(new Item(key(q, answers.get(0)), q, answers, wrong, hint, false, multi));
+            if (reverse && !multi && !q.contains("___")) {
                 items.add(new Item(key(answers.get(0), q), answers.get(0), List.of(q), List.of(), "", true));
             }
         }

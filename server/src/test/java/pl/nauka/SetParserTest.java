@@ -6,6 +6,7 @@ import pl.nauka.material.SetParser;
 
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -53,5 +54,26 @@ class SetParserTest {
             assertEquals(List.of(), r.errors(), "zestaw " + s.path("id").asText());
             assertTrue(r.items().stream().allMatch(it -> !it.wrong().contains(it.answers().get(0))), "zestaw " + s.path("id").asText());
         }
+    }
+
+    @Test
+    @DisplayName("[R-118] wielokrotny wybór: dobre rozdzielone „ & ”, bez pytania odwrotnego; za mało dobrych albo brak błędnych = błąd linii")
+    void wielokrotnyWybor() {
+        SetParser.Result r = SetParser.parse("Ssaki? = pies & kot | wróbel, karp ; oba karmią mlekiem\nzwykłe = a / b", true);
+        assertThat(r.errors()).isEmpty();
+        SetParser.Item m = r.items().get(0);
+        assertThat(m.multi()).isTrue();
+        assertThat(m.answers()).containsExactly("pies", "kot");
+        assertThat(m.wrong()).containsExactly("wróbel", "karp");
+        assertThat(m.hint()).isEqualTo("oba karmią mlekiem");
+        assertThat(r.items()).hasSize(3);   // multi bez odwrotnego; „zwykłe” z odwrotnym
+        assertThat(r.items().get(1).multi()).isFalse();
+        assertThat(r.items().get(1).answers()).containsExactly("a", "b");   // „/” dalej = zamienniki
+
+        SetParser.Result zle = SetParser.parse("Jedna? = pies & | kot\nBez błędnych? = pies & kot", false);
+        assertThat(zle.items()).isEmpty();
+        assertThat(zle.errors()).hasSize(2).allSatisfy(e -> assertThat(e.why()).contains("wielokrotny"));
+        // „&” bez odstępów (np. R&D) to zwykła odpowiedź
+        assertThat(SetParser.parse("Skrót? = R&D", false).items().get(0).multi()).isFalse();
     }
 }

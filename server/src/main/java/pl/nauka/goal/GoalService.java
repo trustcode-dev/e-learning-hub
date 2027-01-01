@@ -178,9 +178,14 @@ public class GoalService {
 
     /** Pytanie z puli celu (treść ze znacznikami rysunków, odpowiedzi; pierwsza = wzorcowa). */
     public record PoolItem(String setId, String key, String question, List<String> answers, List<String> wrong, String hint, boolean reversed,
-                           MaterialService.Kod kod) {
+                           MaterialService.Kod kod, boolean multi) {
         public PoolItem(String setId, String key, String question, List<String> answers, List<String> wrong, String hint, boolean reversed) {
-            this(setId, key, question, answers, wrong, hint, reversed, null);
+            this(setId, key, question, answers, wrong, hint, reversed, null, false);
+        }
+
+        public PoolItem(String setId, String key, String question, List<String> answers, List<String> wrong, String hint, boolean reversed,
+                        MaterialService.Kod kod) {
+            this(setId, key, question, answers, wrong, hint, reversed, kod, false);
         }
     }
 
@@ -191,7 +196,7 @@ public class GoalService {
         java.util.Map<String, PoolItem> byKey = new java.util.HashMap<>();
         for (String setId : g.setIds())
             for (MaterialService.ItemDto i : material.items(List.of(setId)))
-                byKey.put(setId + "\u0000" + i.key(), new PoolItem(setId, i.key(), i.question(), i.answers(), i.wrong(), i.hint(), i.reversed(), i.kod()));
+                byKey.put(setId + "\u0000" + i.key(), new PoolItem(setId, i.key(), i.question(), i.answers(), i.wrong(), i.hint(), i.reversed(), i.kod(), i.multi()));
         if (g.poolKeys() != null) return order.stream().map(byKey::get).filter(java.util.Objects::nonNull).toList();
         java.util.Set<String> pool = new java.util.HashSet<>(order);
         List<PoolItem> out = new ArrayList<>();
@@ -421,7 +426,7 @@ public class GoalService {
         Map<String, PoolItem> byKey = new HashMap<>();
         for (String setId : g.setIds())
             for (MaterialService.ItemDto i : material.items(List.of(setId)))
-                byKey.put(setId + "\u0000" + i.key(), new PoolItem(setId, i.key(), i.question(), i.answers(), i.wrong(), i.hint(), i.reversed(), i.kod()));
+                byKey.put(setId + "\u0000" + i.key(), new PoolItem(setId, i.key(), i.question(), i.answers(), i.wrong(), i.hint(), i.reversed(), i.kod(), i.multi()));
         return keys.stream().map(byKey::get).filter(java.util.Objects::nonNull).toList();
     }
 

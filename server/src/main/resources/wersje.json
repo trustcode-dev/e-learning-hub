@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "1.55.0",
+      "date": "2027-01-01",
+      "title": "Wielokrotny wybór",
+      "changes": [
+        "Pytania z kilkoma dobrymi odpowiedziami: „Zaznacz 2 odpowiedzi”, potem „Sprawdź”",
+        "Liczy się tylko komplet — wszystkie dobre i żadnej złej",
+        "Po sprawdzeniu widać, które dobre przeoczyłeś",
+        "W edytorze zestawów: dobre odpowiedzi rozdzielasz znakiem &"
+      ]
+    },
+    {
       "version": "1.54.0",
       "date": "2027-01-01",
       "title": "Laboratorium kluczy",
