@@ -66,7 +66,8 @@ class KluczeDostepuTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.rp.id").value("nauka.example.org"))
             .andExpect(jsonPath("$.user.name").value("rodzic"))
-            .andExpect(jsonPath("$.challenge").isNotEmpty());
+            .andExpect(jsonPath("$.challenge").isNotEmpty())
+            .andExpect(jsonPath("$.pubKeyCredParams[0].alg").value(-7));   // R-117: ES256 najpierw
         assertThat(repo.findByUsername("rodzic")).isNotNull();
 
         mvc.perform(post("/webauthn/authenticate/options").with(csrf()))

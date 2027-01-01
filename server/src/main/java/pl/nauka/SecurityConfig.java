@@ -20,6 +20,11 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.webauthn.api.PublicKeyCredentialParameters;
+import org.springframework.security.web.webauthn.api.PublicKeyCredentialRpEntity;
+import org.springframework.security.web.webauthn.management.WebAuthnRelyingPartyOperations;
+import org.springframework.security.web.webauthn.management.Webauthn4JRelyingPartyOperations;
+import pl.nauka.passkey.PasskeyRepository;
 import pl.nauka.token.TokenService;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
@@ -147,6 +152,22 @@ public class SecurityConfig {
                 .csrfTokenRequestHandler(csrfHandler))
             .addFilterAfter(new CsrfCookieFilter(), BasicAuthenticationFilter.class);
         return http.build();
+    }
+
+    /**
+     * R-117: kolejność algorytmów przy tworzeniu klucza. Spring domyślnie proponuje najpierw EdDSA; stawiamy ES256 (to, czego używają
+     * Android, iPhone i większość kluczy), potem RS256 (Windows Hello), EdDSA na końcu — wtedy laboratorium kluczy sprawdzi podpis
+     * w każdej przeglądarce (Ed25519 w WebCrypto nie wszędzie jest). Repozytoria w SQLite jak w {@code http.webAuthn()}.
+     */
+    @Bean
+    WebAuthnRelyingPartyOperations webAuthnRelyingPartyOperations(PasskeyRepository klucze,
+                                                                  @Value("${nauka.webauthn.rp-id}") String rpId,
+                                                                  @Value("${nauka.webauthn.origins}") String origins) {
+        Webauthn4JRelyingPartyOperations ops = new Webauthn4JRelyingPartyOperations(klucze, klucze,
+            PublicKeyCredentialRpEntity.builder().id(rpId).name("Nauka — panel rodzica").build(), dozwolonePochodzenia(rpId, origins));
+        ops.setCustomizeCreationOptions(o -> o.pubKeyCredParams(
+            PublicKeyCredentialParameters.ES256, PublicKeyCredentialParameters.RS256, PublicKeyCredentialParameters.EdDSA));
+        return ops;
     }
 
     /** WEBAUTHN_ORIGINS po przecinku; puste = https://rpId (a dla localhost także porty 8080 i 8090 po http). */
