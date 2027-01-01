@@ -129,6 +129,7 @@ Wersja: **0.36** (2026-12-20) · implementacja E1: `apps/angielski/`, `apps/podz
 | [R-113](#r-113) | Rodzic | Eksport wybranej części materiału (obszar, tematy, filtr) z raportem jakości pytań | POWINNA | E2 | zrobione |
 | [R-114](#r-114) | Rodzic | Raport różnic materiału na serwerze względem repozytorium | MOŻE | E2 | do przeglądu |
 | [R-115](#r-115) | Rodzic | Podgląd importu paczki: treść zmian „było / jest” | POWINNA | E2 | zrobione |
+| [R-116](#r-116) | Rodzic | Logowanie do panelu odciskiem palca (klucze dostępu, passkeys) | POWINNA | E2 | zrobione |
 
 ## Szczegóły
 
@@ -2096,6 +2097,31 @@ Raport zawiera najwyżej 200 treści każdego rodzaju (pełny import ma tysiące
 
 Historia:
 - 2026-12-31: utworzone na prośbę rodzica („słabo widać, jak to zostało poprawione”). Zrobione w wersji 1.52.0; testy `[R-115]` (PaczkaTest, e2e paczki.spec.js).
+
+### R-116
+
+**Logowanie do panelu odciskiem palca (klucze dostępu, passkeys)**
+
+- Obszar: Rodzic (logowanie, panel → Uczniowie), bezpieczeństwo
+- Priorytet: POWINNA
+- Etap: E2
+- Status: zrobione
+- Zależy od: R-34
+
+Rodzic loguje się do panelu odciskiem palca, twarzą albo PIN-em urządzenia zamiast wpisywać hasło. Standard WebAuthn (passkeys) przez Spring Security 6.4 (`http.webAuthn()`, webauthn4j):
+
+- **dodanie klucza:** zalogowany rodzic, zakładka „Uczniowie” → „🔐 Logowanie bez hasła” → „👆 Dodaj to urządzenie” (z nazwą, np. „Telefon taty”); każde urządzenie osobno, klucze Google/Apple synchronizują się w ich chmurze (oznaczone ☁️),
+- **logowanie:** własna strona `/login` po polsku z przyciskiem „👆 Zaloguj odciskiem palca” nad formularzem hasła; przycisk widać tylko tam, gdzie przeglądarka obsługuje klucze (HTTPS albo localhost),
+- **hasło zostaje** jako zapasowe (i dla skryptów: HTTP Basic, tokeny JWT bez zmian),
+- **usunięcie klucza** (zgubiony telefon) z listy w panelu; lista pokazuje nazwę, datę dodania i ostatniego użycia,
+- serwer trzyma tylko klucz publiczny (COSE), licznik podpisów i metadane — w SQLite (`passkey_user`, `passkey`, migracja V9), bo Spring Security 6.4 ma repozytoria tylko w pamięci (po restarcie klucze by znikały),
+- klucz działa tylko dla domeny panelu: `WEBAUTHN_RP_ID` (domyślnie `DOMAIN` z `.env`, lokalnie `localhost`) i adresów `WEBAUTHN_ORIGINS` (domyślnie `https://<domena>`); zmiana domeny unieważnia klucze,
+- dodawanie i usuwanie kluczy tylko dla zalogowanego rodzica; opcje logowania i samo logowanie kluczem są publiczne (jak formularz hasła), z CSRF.
+
+API: `GET /api/klucze` (lista), Spring Security: `POST /webauthn/register/options`, `POST /webauthn/register`, `DELETE /webauthn/register/{id}`, `POST /webauthn/authenticate/options`, `POST /login/webauthn`.
+
+Historia:
+- 2027-01-01: utworzone na prośbę rodzica („chciałbym się logować do panelu rodzica odciskiem palca”). Zrobione w wersji 1.53.0; testy `[R-116]` (KluczeDostepuTest, e2e klucze.spec.js z wirtualnym czytnikiem Chromium).
 
 ## Analizy
 

@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "1.53.0",
+      "date": "2027-01-01",
+      "title": "Logowanie odciskiem palca",
+      "changes": [
+        "Panel rodzica: logowanie odciskiem palca, twarzą albo PIN-em telefonu (klucze dostępu, passkeys)",
+        "Klucze dodajesz i usuwasz w zakładce Uczniowie → 🔐 Logowanie bez hasła",
+        "Nowa strona logowania po polsku; hasło dalej działa jako zapasowe"
+      ]
+    },
+    {
       "version": "1.52.0",
       "date": "2026-12-31",
       "title": "Podgląd zmian: było / jest",

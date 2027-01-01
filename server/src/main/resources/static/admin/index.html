@@ -288,6 +288,8 @@ dialog#pinDlg::backdrop{background:rgba(10,20,40,.45)}
       <div class="row"><input id="stNew" maxlength="30" placeholder="Imię nowego ucznia" style="max-width:240px" aria-label="Imię nowego ucznia">
         <button id="stAdd">+ Dodaj ucznia</button><span class="msg" id="stMsg" aria-live="polite"></span></div>
     </section>
+    <!-- R-116: klucze dostępu — logowanie odciskiem palca (admin/klucze.js) -->
+    <div id="klucze"></div>
     <!-- R-84: baza do apki na Androida (nauka bez internetu) -->
     <section class="card">
       <h2>📱 Apka na telefon</h2>
@@ -419,6 +421,7 @@ import { adminApi, csrf } from "/apps/wspolne/api.js";
 import { pokazFormularzCelu } from "/admin/formularz-celu.js";
 import { pokazSamouczki } from "/admin/samouczki.js";
 import { pokazPaczki } from "/admin/paczki.js";
+import { pokazKlucze } from "/admin/klucze.js";
 import { pokazZgloszenia } from "/admin/zgloszenia.js";
 import { pokazPrzeglad } from "/admin/przeglad.js";
 import { pokazSciezke, opisSciezki } from "/admin/sciezka.js";
@@ -457,6 +460,7 @@ const showPrzeglad = () => pokazPrzeglad($("tab-przeglad"), { api, studentId: cu
 const zglLicznik = n => { const e = $("zglLicznik"); e.textContent = String(n); e.classList.toggle("hide", !n); };
 const showZgloszenia = () => pokazZgloszenia($("zgloszenia"), { api, onLicznik: zglLicznik });
 api("GET", "/api/zgloszenia/licznik").then(r => zglLicznik(r.nowe)).catch(() => {});
+pokazKlucze($("klucze"));
 const showPaczki = () => pokazPaczki($("paczki"), { api, drzewo: tree, poZmianie: () => loadTree() });
 
 /* ---------- formularz celu (R-59): Preact, admin/formularz-celu.js ---------- */
