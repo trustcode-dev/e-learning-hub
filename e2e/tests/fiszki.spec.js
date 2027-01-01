@@ -23,15 +23,24 @@ test("[R-119] fiszki: przód i tył karty, „nie wiedziałem” wraca, podsumow
   for (let n = 0; n < 20; n++) {
     if (await uczen.locator("#scrEnd").isVisible()) break;
     const przod = (await uczen.locator("#flashFront").innerText()).trim();
-    await expect(uczen.locator("#flashBack")).toBeHidden();
+    await expect(uczen.locator("#flashCard")).not.toHaveClass(/odwrocona/);
     await expect(uczen.locator("#flashOceny")).toBeHidden();
     if (n % 2) await uczen.keyboard.press("Space"); else await uczen.locator("#flashCard").click();
+    await expect(uczen.locator("#flashCard")).toHaveClass(/odwrocona/);   // karta odwrócona w 3D
+    await expect(uczen.locator("#flashOceny")).toBeVisible();
     await expect(uczen.locator("#flashBack")).toContainText(odp[przod]);
     if (przod === "pies") await expect(uczen.locator("#flashBack")).toContainText("zwierzę domowe");
     if (pierwsza === null) pierwsza = przod;
     if (przod === pierwsza && razyPierwsza++ === 0) await uczen.locator('#flashOceny [data-ocena="0"]').click();   // nie wiedziałem → wróci
-    else await uczen.keyboard.press("3");   // wiedziałem
-    await expect(uczen.locator("#flash:visible, #scrEnd:visible").first()).toBeVisible();
+    else if (n === 1) {   // przesunięcie karty w prawo = wiedziałem
+      const b = await uczen.locator("#flashCard").boundingBox();
+      await uczen.mouse.move(b.x + b.width * 0.3, b.y + b.height / 2);
+      await uczen.mouse.down();
+      await uczen.mouse.move(b.x + b.width * 0.8, b.y + b.height / 2, { steps: 5 });
+      await uczen.mouse.up();
+    } else await uczen.keyboard.press("3");   // wiedziałem
+    // karta odlatuje, potem wjeżdża następna (albo koniec serii)
+    await expect(uczen.locator("#flashCard:not(.odwrocona), #scrEnd:visible").first()).toBeVisible();
   }
   expect(razyPierwsza, "karta „nie wiedziałem” wróciła w tej samej serii").toBe(2);
   await expect(uczen.locator("#scrEnd")).toBeVisible();
