@@ -29,6 +29,14 @@ test("[R-119] fiszki: przód i tył karty, „nie wiedziałem” wraca, podsumow
     await expect(uczen.locator("#flashCard")).toHaveClass(/odwrocona/);   // karta odwrócona w 3D
     await expect(uczen.locator("#flashOceny")).toBeVisible();
     await expect(uczen.locator("#flashBack")).toContainText(odp[przod]);
+    await expect(uczen.locator("#flashBack .pyt")).toContainText(przod);   // pytanie przypomniane na tyle
+    if (n === 0) {   // obrót w obie strony: z powrotem do pytania i znowu na odpowiedź; ocena zostaje dostępna
+      await uczen.locator("#flashCard").click();
+      await expect(uczen.locator("#flashCard")).not.toHaveClass(/odwrocona/);
+      await expect(uczen.locator("#flashOceny")).toBeVisible();
+      await uczen.keyboard.press("Space");
+      await expect(uczen.locator("#flashCard")).toHaveClass(/odwrocona/);
+    }
     if (przod === "pies") await expect(uczen.locator("#flashBack")).toContainText("zwierzę domowe");
     if (pierwsza === null) pierwsza = przod;
     if (przod === pierwsza && razyPierwsza++ === 0) await uczen.locator('#flashOceny [data-ocena="0"]').click();   // nie wiedziałem → wróci
