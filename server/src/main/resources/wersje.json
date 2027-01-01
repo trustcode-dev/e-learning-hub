@@ -5,7 +5,9 @@
       "date": "2027-01-01",
       "title": "Fiszki obracasz w obie strony",
       "changes": [
-        "Stuknij odwróconą kartę, żeby wrócić do pytania — i znowu na odpowiedź"
+        "Stuknij odwróconą kartę, żeby wrócić do pytania — i znowu na odpowiedź",
+        "Na tyle karty krótkie przypomnienie pytania nad odpowiedzią",
+        "Długa odpowiedź z obrazkiem nie nachodzi już na napis"
       ]
     },
     {

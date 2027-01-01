@@ -74,6 +74,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .strona .q{font-size:clamp(22px,5.6vw,30px);text-align:center;margin:0}
 .strona.tyl .odp{font-size:clamp(21px,5.4vw,30px);font-weight:800;text-align:center;color:#1E6B34;line-height:1.25}
 .strona img,.strona svg{max-width:100%;height:auto}
+.strona.tyl .pyt{font-size:15px;color:#5A6B8C;text-align:center;font-style:italic;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .strona.tyl .wyj{font-size:16px;color:#3B4A66;text-align:center}
 .strona pre{text-align:left}
 .fiszka.odlot-lewo{transition:transform .28s ease-in,opacity .28s;transform:rotateY(180deg) translateX(110%) rotate(8deg);opacity:0}
@@ -1289,7 +1290,9 @@ function pokazFiszke() {
   const q = qHtml(cur.question);
   $("flashFront").innerHTML = (q.includes("___") ? q.replace(/___/g, '<span class="gap">?</span>') : q) + kodHtml(cur);
   // tył wypełniony od razu: karta ma stałą wysokość i odwraca się płynnie; czytnik ekranu nie widzi go przed odwróceniem
-  $("flashBack").innerHTML = `<div class="odp">${wzorHtml(cur)}</div>` + (isSetQ(cur) ? ansClock(cur, false) : "") +
+  // na tyle krótkie przypomnienie pytania (bez rysunków) — odpowiedź czyta się w kontekście
+  const pyt = String(cur.question).replace(/\[[^\]]*\]/g, "").replace(/___/g, "…").replace(/\s+/g, " ").trim();
+  $("flashBack").innerHTML = (pyt ? `<div class="pyt">❓ ${esc(pyt)}</div>` : "") + `<div class="odp">${wzorHtml(cur)}</div>` + (isSetQ(cur) ? ansClock(cur, false) : "") +
     (cur.hint ? `<div class="wyj">${hintHtml(cur.hint)}</div>` : "");
   const c = $("flashCard");
   setTimeout(() => { if (G) G.przesuniete = false; }, 0);   // klik po przesunięciu palcem nie odwraca nowej karty
