@@ -574,7 +574,7 @@ public class LearnService {
 
     private static Pytanie question(GoalService.PoolItem it, ObjectNode s, boolean fixing) {
         String way = s.path("way").asText("wpisz");
-        List<String> opts = "wybor".equals(way) ? strings(s.path("opts")) : null;
+        List<String> opts = "wybor".equals(way) || "wiele".equals(way) ? strings(s.path("opts")) : null;
         return new Pytanie(it.setId(), it.key(), it.question(), way, opts, null, null, null, null, fixing, "wiele".equals(way) ? it.answers().size() : null);
     }
 

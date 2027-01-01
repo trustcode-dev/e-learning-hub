@@ -21,7 +21,7 @@ public final class SetParser {
         }
     }
 
-    private static final Pattern MULTI = Pattern.compile("\\s&\\s");
+    private static final Pattern MULTI = Pattern.compile("(?:^|\\s)&(?:\\s|$)");
 
     public record LineError(int line, String text, String why) {}
 
