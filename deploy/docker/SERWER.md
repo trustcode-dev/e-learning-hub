@@ -166,6 +166,22 @@ Odtworzenie (serwer zatrzymany: `sudo docker compose down`):
 sudo docker run --rm -v docker_data:/data -v ~/:/in alpine sh -c "rm -rf /data/* && tar xzf /in/nauka-RRRR-MM-DD.tgz -C /data"
 ```
 
+### 6.6. Logowanie odciskiem palca (klucze dostępu)
+
+Od wersji 1.53.0 rodzic może logować się do panelu odciskiem palca, twarzą albo PIN-em telefonu (passkeys, WebAuthn). Hasło zostaje jako zapasowe.
+
+1. Klucz jest przypięty do domeny. Serwer bierze ją z `DOMAIN` w `.env`. Jeśli panel działa pod inną domeną (np. własny nginx z `nauka-seb.duckdns.org`), dopisz do `.env`:
+   ```
+   WEBAUTHN_RP_ID=nauka-seb.duckdns.org
+   ```
+   i zrestartuj: `docker compose up -d --no-build`.
+2. Wejdź na `https://<domena>/admin` (przez HTTPS, nie przez adres IP w sieci domowej — przeglądarka pozwala na klucze tylko w bezpiecznym połączeniu), zaloguj się hasłem.
+3. Zakładka **Uczniowie** → **🔐 Logowanie bez hasła** → **👆 Dodaj to urządzenie** → dotknij czytnika palca.
+4. Od teraz na stronie logowania: **👆 Zaloguj odciskiem palca**. Każde urządzenie (telefon, laptop) dodajesz osobno; klucze z Google/Apple synchronizują się między urządzeniami tego samego konta.
+5. Zgubiony telefon: zaloguj się hasłem i usuń jego klucz z listy.
+
+Zmiana domeny unieważnia wszystkie klucze (trzeba je dodać od nowa).
+
 ### 6.5. Gdy coś nie działa
 
 | Objaw | Przyczyna i rozwiązanie |

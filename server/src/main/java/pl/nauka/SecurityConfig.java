@@ -1,5 +1,7 @@
 package pl.nauka;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -38,6 +40,9 @@ public class SecurityConfig {
     private static void rules(AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry auth) {
         auth
             .requestMatchers("/admin", "/admin/**").hasRole("ADMIN")
+            // R-116: dodawanie i usuwanie kluczy dostępu (passkeys) tylko po zalogowaniu; logowanie kluczem jest publiczne
+            .requestMatchers("/webauthn/register", "/webauthn/register/**").hasRole("ADMIN")
+            .requestMatchers("/api/klucze", "/api/klucze/**").hasRole("ADMIN")
             .requestMatchers("/api/baza").hasRole("ADMIN")   // R-84: kopia bazy do apki na Androida
             .requestMatchers(HttpMethod.PUT, "/api/settings").hasRole("ADMIN")
             // materiał i cele: odczyt publiczny, zmiany tylko rodzic
@@ -109,9 +114,16 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * R-116: panel i aplikacje (sesja). Logowanie hasłem albo kluczem dostępu (passkey: odcisk palca, twarz, PIN urządzenia).
+     * Strona /login jest nasza (po polsku, z przyciskiem klucza). Klucz działa tylko dla domeny rpId i adresów z allowedOrigins
+     * — przeglądarka podpisuje je w clientDataJSON, więc klucz z nauka-seb.duckdns.org nie zaloguje nikogo na innej stronie.
+     */
     @Bean
     @Order(2)
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                            @Value("${nauka.webauthn.rp-id}") String rpId,
+                                            @Value("${nauka.webauthn.origins}") String origins) throws Exception {
         // Token CSRF w ciasteczku XSRF-TOKEN, odsyłany przez panel w nagłówku X-XSRF-TOKEN.
         CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
         csrfHandler.setCsrfRequestAttributeName(null);
@@ -119,8 +131,14 @@ public class SecurityConfig {
         http
             .authorizeHttpRequests(SecurityConfig::rules)
             .formLogin(form -> form
+                .loginPage("/login")
                 .defaultSuccessUrl("/admin/index.html", true)
                 .permitAll())
+            .webAuthn(w -> w
+                .rpName("Nauka — panel rodzica")
+                .rpId(rpId)
+                .allowedOrigins(dozwolonePochodzenia(rpId, origins))
+                .disableDefaultRegistrationPage(true))
             .logout(logout -> logout
                 .logoutSuccessUrl("/")
                 .permitAll())
@@ -129,6 +147,22 @@ public class SecurityConfig {
                 .csrfTokenRequestHandler(csrfHandler))
             .addFilterAfter(new CsrfCookieFilter(), BasicAuthenticationFilter.class);
         return http.build();
+    }
+
+    /** WEBAUTHN_ORIGINS po przecinku; puste = https://rpId (a dla localhost także porty 8080 i 8090 po http). */
+    static Set<String> dozwolonePochodzenia(String rpId, String origins) {
+        Set<String> s = new LinkedHashSet<>();
+        if (origins != null) {
+            for (String o : origins.split(",")) if (!o.isBlank()) s.add(o.trim().replaceAll("/+$", ""));
+        }
+        if (s.isEmpty()) {
+            s.add("https://" + rpId);
+            if ("localhost".equals(rpId)) {
+                s.add("http://localhost:8080");
+                s.add("http://localhost:8090");
+            }
+        }
+        return s;
     }
 
     @Bean

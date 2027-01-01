@@ -13,7 +13,7 @@
 
     <groupId>pl.nauka</groupId>
     <artifactId>nauka-server</artifactId>
-    <version>1.52.0</version>
+    <version>1.53.0</version>
     <name>nauka-server</name>
     <description>Serwer aplikacji do nauki (R-24, R-25, R-34)</description>
 
@@ -30,6 +30,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <!-- R-116: klucze dostępu (passkeys); wersja zgodna ze Spring Security 6.4 -->
+        <dependency>
+            <groupId>com.webauthn4j</groupId>
+            <artifactId>webauthn4j-core</artifactId>
+            <version>0.28.3.RELEASE</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

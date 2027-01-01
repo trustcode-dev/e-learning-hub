@@ -40,6 +40,9 @@ services:
       # pamięć Javy; na malince (1 GB RAM) ustaw w .env np. JAVA_TOOL_OPTIONS=-Xmx256m -XX:+UseSerialGC
       - JAVA_TOOL_OPTIONS=${JAVA_TOOL_OPTIONS:-}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?Ustaw ADMIN_PASSWORD w pliku .env}
+      # R-116: logowanie odciskiem palca (passkeys) działa tylko pod tą domeną przez HTTPS
+      - WEBAUTHN_RP_ID=${WEBAUTHN_RP_ID:-${DOMAIN:-localhost}}
+      - WEBAUTHN_ORIGINS=${WEBAUTHN_ORIGINS:-}
     volumes:
       - data:/data
     labels:

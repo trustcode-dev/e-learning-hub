@@ -20,6 +20,7 @@
     "apps/wspolne/api.js",
     "apps/wspolne/sync.js",
     "apps/wspolne/skroty.js",
-    "apps/wspolne/pwa.js"
+    "apps/wspolne/pwa.js",
+    "apps/wspolne/klucze.js"
   ]
 }

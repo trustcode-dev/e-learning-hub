@@ -13,6 +13,12 @@ public class PageController {
         return "redirect:/admin/index.html";
     }
 
+    /** R-116: własna strona logowania (hasło albo klucz dostępu); POST /login obsługuje Spring Security. */
+    @GetMapping("/login")
+    public String login() {
+        return "forward:/login.html";
+    }
+
     @GetMapping("/apps/{name:[a-z0-9-]+}/")
     public String app(@PathVariable String name) {
         return "forward:/apps/" + name + "/index.html";
