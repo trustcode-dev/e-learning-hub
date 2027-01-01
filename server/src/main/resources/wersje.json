@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "1.56.0",
+      "date": "2027-01-01",
+      "title": "Fiszki",
+      "changes": [
+        "🃏 Fiszki na karcie celu: pytanie na przodzie, odpowiedź z wyjaśnieniem na tyle",
+        "Oceniasz się sam: 😕 Nie wiedziałem, 🤔 Prawie, 😎 Wiedziałem — trudne karty wracają w tej samej serii",
+        "„Nie wiedziałem” przesuwa pytanie wcześniej w nauce; fiszki nie liczą się do celu"
+      ]
+    },
+    {
       "version": "1.55.0",
       "date": "2027-01-01",
       "title": "Wielokrotny wybór",
