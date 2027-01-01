@@ -242,6 +242,56 @@
       ],
       "wyjasnienie": "Licznik prawdziwego klucza tylko rośnie. Mniejsza wartość znaczy, że podpisało coś z kopią starszego stanu klucza. (Klucze synchronizowane wysyłają stale 0 i ta reguła ich nie dotyczy.)",
       "trudnosc": 48
+    },
+    {
+      "id": "it-wa-srodek-18",
+      "tresc": "Które pola są w clientDataJSON przy logowaniu passkeyem?",
+      "odpowiedzi": [
+        "type",
+        "challenge",
+        "origin"
+      ],
+      "bledne": [
+        "rpIdHash",
+        "signCount",
+        "publicKey"
+      ],
+      "wyjasnienie": "clientDataJSON pisze przeglądarka: type (webauthn.get), challenge (wyzwanie od serwera) i origin (adres strony). rpIdHash i licznik są w authenticatorData od urządzenia, a klucza publicznego przy logowaniu w ogóle nie ma. Zobacz na żywo: panel → Uczniowie → 🧪 Laboratorium kluczy.",
+      "trudnosc": 46,
+      "wielokrotny": true
+    },
+    {
+      "id": "it-wa-srodek-19",
+      "tresc": "Które flagi w authenticatorData mówią o synchronizacji klucza w chmurze?",
+      "odpowiedzi": [
+        "BE",
+        "BS"
+      ],
+      "bledne": [
+        "UP",
+        "UV",
+        "AT"
+      ],
+      "wyjasnienie": "BE (backup eligible) — klucz można synchronizować; BS (backup state) — ma teraz kopię. UP i UV dotyczą użytkownika, AT mówi, że w danych jest nowy klucz publiczny.",
+      "trudnosc": 44,
+      "wielokrotny": true
+    },
+    {
+      "id": "it-wa-srodek-20",
+      "tresc": "Które informacje serwer zapisuje w bazie po dodaniu passkeya?",
+      "odpowiedzi": [
+        "klucz publiczny",
+        "identyfikator klucza",
+        "licznik podpisów"
+      ],
+      "bledne": [
+        "klucz prywatny",
+        "odcisk palca",
+        "PIN telefonu"
+      ],
+      "wyjasnienie": "Serwer ma tylko to, czym można sprawdzać: klucz publiczny, identyfikator klucza i licznik (do wykrywania klonów). Klucz prywatny, odcisk i PIN nigdy nie opuszczają urządzenia. Zobacz na żywo: panel → Uczniowie → 🧪 Laboratorium kluczy.",
+      "trudnosc": 34,
+      "wielokrotny": true
     }
   ]
 }

@@ -16,6 +16,10 @@ import java.util.regex.Pattern;
  */
 public final class Walidator {
 
+    /** R-118: najwięcej opcji na ekranie pytania wielokrotnego wyboru (dobre + błędne). */
+    public static final int MAX_OPCJI = 8;
+
+
     public record Uwaga(String zestaw, String pytanie, String opis) {}
 
     public record Wynik(List<Uwaga> bledy, List<Uwaga> ostrzezenia) {
@@ -82,6 +86,14 @@ public final class Walidator {
                 }
                 if (p.trudnosc() != null && (p.trudnosc() < 1 || p.trudnosc() > 100)) bledy.add(new Uwaga(zid, pid, "trudność poza zakresem 1–100"));
                 if (p.kod() != null && (puste(p.kod().jezyk()) || puste(p.kod().tekst()))) bledy.add(new Uwaga(zid, pid, "kod bez języka albo bez tekstu"));
+                if (Boolean.TRUE.equals(p.wielokrotny())) {
+                    // R-118: zaznacz wszystkie dobre — każda odpowiedź to osobna opcja na ekranie
+                    if (odp.size() < 2) bledy.add(new Uwaga(zid, pid, "wielokrotny wybór: co najmniej 2 dobre odpowiedzi"));
+                    if (bledne.isEmpty()) bledy.add(new Uwaga(zid, pid, "wielokrotny wybór: co najmniej 1 błędna odpowiedź"));
+                    if (odp.size() + bledne.size() > MAX_OPCJI) bledy.add(new Uwaga(zid, pid, "wielokrotny wybór: najwyżej " + MAX_OPCJI + " opcji razem"));
+                    if (odpNorm.size() < odp.size()) bledy.add(new Uwaga(zid, pid, "wielokrotny wybór: powtórzona dobra odpowiedź"));
+                    if (Boolean.TRUE.equals(p.odwrotne())) bledy.add(new Uwaga(zid, pid, "wielokrotny wybór nie może być pytaniem odwrotnym"));
+                }
                 for (String tekst : new String[]{p.tresc(), p.wyjasnienie()}) {
                     if (tekst == null) continue;
                     Matcher m = ZNACZNIK.matcher(tekst);

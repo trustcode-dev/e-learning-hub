@@ -131,4 +131,21 @@ class MaterialKanonTest {
             return e.getMessage();
         }
     }
+
+    @Test
+    @DisplayName("[R-118] kontrole wielokrotnego wyboru: co najmniej 2 dobre i 1 błędna, najwyżej 8 opcji, bez odwrotnego")
+    void kontroleWielokrotnego() {
+        java.util.function.Function<Format.Pytanie, List<String>> bledy = p -> Walidator.sprawdz(
+                List.of(new Format.Zestaw(1, "w-test", "it-webauthn", "w", 1, List.of(p))), Set.of("it-webauthn"), r -> true)
+            .bledy().stream().map(Walidator.Uwaga::opis).toList();
+        assertThat(bledy.apply(new Format.Pytanie("w-1", "Q?", List.of("a", "b"), List.of("c"), "bo tak", null, 20, null, true))).isEmpty();
+        assertThat(bledy.apply(new Format.Pytanie("w-2", "Q?", List.of("a"), List.of("c"), "bo", null, 20, null, true)))
+            .anyMatch(t -> t.contains("co najmniej 2 dobre"));
+        assertThat(bledy.apply(new Format.Pytanie("w-3", "Q?", List.of("a", "b"), List.of(), "bo", null, 20, null, true)))
+            .anyMatch(t -> t.contains("co najmniej 1 błędna"));
+        assertThat(bledy.apply(new Format.Pytanie("w-4", "Q?", List.of("a", "b", "c", "d", "e"), List.of("f", "g", "h", "i"), "bo", null, 20, null, true)))
+            .anyMatch(t -> t.contains("najwyżej 8"));
+        assertThat(bledy.apply(new Format.Pytanie("w-5", "Q?", List.of("a", "b"), List.of("c"), "bo", null, 20, true, true)))
+            .anyMatch(t -> t.contains("odwrotnym"));
+    }
 }

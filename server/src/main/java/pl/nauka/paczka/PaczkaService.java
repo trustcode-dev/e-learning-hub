@@ -66,7 +66,7 @@ public class PaczkaService {
     private static final TypeReference<List<String>> LISTA = new TypeReference<>() {};
 
     /** Pytanie w postaci bazy (tabela item). */
-    record Wiersz(String id, String question, List<String> answers, List<String> wrong, String hint, boolean reversed, String kod) {}
+    record Wiersz(String id, String question, List<String> answers, List<String> wrong, String hint, boolean reversed, String kod, boolean multi) {}
 
     /** Zawartość rozpakowanej paczki. */
     record Zawartosc(Format.Obszary obszary, List<Format.Zestaw> zestawy, Map<String, String> skroty,
@@ -246,10 +246,10 @@ public class PaczkaService {
         List<Wiersz> wiersze = wiersze(zestaw);
         for (int ord = 0; ord < wiersze.size(); ord++) {
             Wiersz w = wiersze.get(ord);
-            jdbc.update("INSERT INTO item(set_id, item_key, content_key, ord, question, answers, wrong, hint, reversed, kod) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            jdbc.update("INSERT INTO item(set_id, item_key, content_key, ord, question, answers, wrong, hint, reversed, kod, multi) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 zestaw.id(), w.id(), SetParser.key(w.question(), w.answers().get(0)), ord, w.question(),
-                json(w.answers()), json(w.wrong()), w.hint(), w.reversed() ? 1 : 0, w.kod());
+                json(w.answers()), json(w.wrong()), w.hint(), w.reversed() ? 1 : 0, w.kod(), w.multi() ? 1 : 0);
         }
         for (Format.Pytanie p : zestaw.pytania()) {
             if (p.trudnosc() != null) {
@@ -266,15 +266,15 @@ public class PaczkaService {
         for (Format.Pytanie p : zestaw.pytania()) {
             out.add(new Wiersz(p.id(), doBazy(p.tresc()), p.odpowiedzi(), p.bledne() == null ? List.of() : p.bledne(),
                 doBazy(p.wyjasnienie() == null ? "" : p.wyjasnienie()), Boolean.TRUE.equals(p.odwrotne()),
-                p.kod() == null ? null : json(p.kod())));
+                p.kod() == null ? null : json(p.kod()), Boolean.TRUE.equals(p.wielokrotny())));
         }
         return out;
     }
 
     private List<Wiersz> wierszeZBazy(String setId) {
-        return jdbc.query("SELECT item_key, question, answers, wrong, hint, reversed, kod FROM item WHERE set_id = ? ORDER BY ord",
+        return jdbc.query("SELECT item_key, question, answers, wrong, hint, reversed, kod, multi FROM item WHERE set_id = ? ORDER BY ord",
             (rs, n) -> new Wiersz(rs.getString(1), rs.getString(2), lista(rs.getString(3)), lista(rs.getString(4)),
-                rs.getString(5) == null ? "" : rs.getString(5), rs.getInt(6) == 1, rs.getString(7)),
+                rs.getString(5) == null ? "" : rs.getString(5), rs.getInt(6) == 1, rs.getString(7), rs.getInt(8) == 1),
             setId);
     }
 
@@ -496,7 +496,7 @@ public class PaczkaService {
                 Format.Kod kod = w.kod() == null ? null : mapper.readValue(w.kod(), Format.Kod.class);
                 lista.add(new Format.Pytanie(w.id(), doPaczki(w.question(), uzyte), w.answers(),
                     w.wrong().isEmpty() ? null : w.wrong(), w.hint().isEmpty() ? null : doPaczki(w.hint(), uzyte), kod,
-                    trudnosc.get(klucz), w.reversed() ? Boolean.TRUE : null));
+                    trudnosc.get(klucz), w.reversed() ? Boolean.TRUE : null, w.multi() ? Boolean.TRUE : null));
                 if (zRaportem) {
                     Statystyka st = staty.getOrDefault(klucz, new Statystyka(0, 0));
                     List<ZgloszenieRaport> zg = zgloszenia.getOrDefault(klucz, List.of());

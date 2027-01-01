@@ -1,5 +1,6 @@
 package pl.nauka;
 
+import pl.nauka.learn.LearnService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
@@ -246,5 +247,49 @@ class LearnApiTest {
         String ui = mvc.perform(get("/api/docs")).andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
         assertThat(ui).contains("swagger-ui");
         mvc.perform(get(ui.replaceFirst("^https?://[^/]+", ""))).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("[R-118] wielokrotny wybór przez API: sposób „wiele” z liczbą dobrych, wszystko albo nic, poprawka, wzór z wszystkimi dobrymi")
+    void wielokrotnyWyborPrzezApi() throws Exception {
+        long g = zestawICel("api-wiele", "Ssaki? = pies & kot | wróbel, karp, żaba\\nParzyste? = 2 & 4 & 8 | 3, 5",
+            "\"learnOrder\":\"kolejno\",\"answerLearn\":\"wpisywanie\",\"roundSize\":2,\"testOrder\":\"kolejno\",\"answerTest\":\"wpisywanie\"");
+        JsonNode e = ok(uczen(post("/api/nauka/" + g + "/start")));
+        assertThat(e.path("pytanie").path("odpowiedz").asText()).isEqualTo("pies, kot");   // „Poznaj” pokazuje wszystkie dobre
+        ok(uczen(post("/api/nauka/" + g + "/dalej")));
+        e = ok(uczen(post("/api/nauka/" + g + "/dalej")));
+        assertThat(e.path("pytanie").path("tresc").asText()).isEqualTo("Ssaki?");
+        assertThat(e.path("pytanie").path("sposob").asText()).isEqualTo("wiele");   // mimo „wpisywanie” w celu
+        assertThat(e.path("pytanie").path("ile").asInt()).isEqualTo(2);
+        List<String> opcje = new java.util.ArrayList<>();
+        e.path("pytanie").path("opcje").forEach(o -> opcje.add(o.asText()));
+        assertThat(opcje).contains("pies", "kot").hasSize(5);
+
+        e = ok(odp(g, "pies | wróbel"));   // jedna dobra i jedna zła → źle
+        assertThat(e.path("wynik").path("dobrze").asBoolean()).isFalse();
+        assertThat(e.path("wynik").path("poprawka").asBoolean()).isTrue();
+        assertThat(e.path("wynik").path("poprawna").asText()).isEqualTo("pies, kot");
+        e = ok(odp(g, "pies"));   // część dobrych → dalej źle
+        assertThat(e.path("wynik").path("dobrze").asBoolean()).isFalse();
+        e = ok(odp(g, "kot|Pies"));   // kolejność i wielkość liter bez znaczenia
+        assertThat(e.path("wynik").path("dobrze").asBoolean()).isTrue();
+
+        e = ok(uczen(post("/api/nauka/" + g + "/dalej")));
+        assertThat(e.path("pytanie").path("tresc").asText()).isEqualTo("Parzyste?");
+        assertThat(e.path("pytanie").path("ile").asInt()).isEqualTo(3);
+        e = ok(odp(g, "8 | 2 | 4"));
+        assertThat(e.path("wynik").path("dobrze").asBoolean()).isTrue();
+        assertThat(LearnService.wielokrotnaDobra(List.of("2", "4", "8"), "2 | 4 | 8 | 3")).isFalse();   // nadmiarowa zła
+    }
+
+    @Test
+    @DisplayName("[R-118] cel z wyłączonym wielokrotnym wyborem: takie pytania poza pulą, zmiana ustawienia działa od razu")
+    void celBezWielokrotnego() throws Exception {
+        long g = zestawICel("api-bez-wiele", "jeden = one\\nSsaki? = pies & kot | ryba, ptak", "\"multiChoice\":false");
+        JsonNode pula = ok(get("/api/goals/" + g + "/items"));
+        assertThat(pula).hasSize(1);
+        assertThat(pula.get(0).path("question").asText()).isEqualTo("jeden");
+        ok(admin(put("/api/goals/" + g + "/ustawienia"), "{\"options\":{\"multiChoice\":true}}"));
+        assertThat(ok(get("/api/goals/" + g + "/items"))).hasSize(2);
     }
 }

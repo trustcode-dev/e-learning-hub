@@ -45,6 +45,20 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .transcript{font-size:17px;font-weight:500;line-height:1.5;background:var(--bg);border-radius:12px;padding:10px 14px;margin:0 0 14px;color:var(--ink)}
 .transcript::before{content:"Tekst nagrania: ";font-weight:800;color:var(--soft)}
 .choice.good:disabled{opacity:1}
+/* R-118: wielokrotny wybór — zaznaczone, przeoczone dobre */
+.choice.sel{outline:3px solid var(--blu);outline-offset:-3px;background:color-mix(in srgb,var(--blu) 16%,var(--bg))}
+.choice.multi::before{content:"☐ ";font-weight:700}
+.choice.multi.sel::before,.choice.multi.good::before{content:"☑ "}
+.choice.missed{outline:3px dashed var(--grn);outline-offset:-3px;opacity:1}
+.multiinfo{font-weight:700;margin:0 0 8px;color:var(--blu)}
+/* R-119: fiszki */
+.flashcard{display:block;width:100%;min-height:220px;text-align:left;background:var(--bg);border-radius:16px;padding:16px;cursor:pointer;box-shadow:0 5px 0 var(--line)}
+.flashcard .q{margin:4px 0 10px}
+.flashback{border-top:2px dashed var(--line);padding-top:12px;font-size:20px}
+.flashback .gap{font-size:clamp(22px,5.5vw,28px);font-weight:800}
+.flashtip{margin-top:10px;font-size:14px}
+.flashbtns{margin-top:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.flashbtns button{font-size:16px;padding:12px 6px}
 .go{background:var(--grn);color:#fff;box-shadow:0 4px 0 #1d7a35;width:100%;font-size:22px;display:block;text-align:center;text-decoration:none;border-radius:16px;padding:12px 16px}
 .row{display:flex;gap:10px;flex-wrap:wrap}
 .row>*{flex:1}
@@ -138,6 +152,23 @@ button.zglos{background:none;box-shadow:none;color:var(--soft);font-size:15px;fo
       <div class="bar learn hide" id="learnBarBox" style="margin-top:6px;height:10px"><i id="learnBar" style="width:0"></i></div>
     </div>
 
+    <!-- R-119: fiszki — przód: pytanie, tył: odpowiedź z wyjaśnieniem; samoocena tylko porządkuje powtórki -->
+    <div class="card hide" id="flash">
+      <span class="tag">🃏 Fiszki</span> <span class="muted" id="flashCount"></span>
+      <div class="flashcard" id="flashCard" role="button" tabindex="0" aria-label="Fiszka — stuknij, żeby odwrócić">
+        <div class="q" id="flashFront"></div>
+        <div class="flashback hide" id="flashBack" aria-live="polite"></div>
+        <div class="muted flashtip" id="flashTip">Pomyśl o odpowiedzi, potem stuknij kartę albo naciśnij spację.</div>
+      </div>
+      <div class="skroty hide" id="flashSkroty"></div>
+      <div class="flashbtns hide" id="flashOceny">
+        <button type="button" data-ocena="0">😕 Nie wiedziałem</button>
+        <button type="button" data-ocena="1">🤔 Prawie</button>
+        <button type="button" data-ocena="2">😎 Wiedziałem</button>
+      </div>
+      <button type="button" class="zglos" data-zglos>🚩 Zgłoś pytanie</button>
+    </div>
+
     <!-- R-39: etap „Poznaj” — nowe pytanie najpierw pokazane z odpowiedzią i wymową -->
     <div class="card hide" id="intro">
       <span class="tag">Poznaj</span> <span class="muted" id="introCount"></span>
@@ -153,7 +184,9 @@ button.zglos{background:none;box-shadow:none;color:var(--soft);font-size:15px;fo
     <div class="card hide" id="quiz">
       <div class="q" id="q"></div>
       <div class="skroty hide" id="qSkroty"></div>
+      <p class="multiinfo hide" id="multiInfo"></p>
       <div class="choices" id="choices"></div>
+      <button type="button" id="multiOk" class="go hide" style="margin-top:12px" disabled>Sprawdź ✓</button>
       <form id="typeForm" class="row hide" autocomplete="off">
         <input id="typeIn" aria-label="Twoja odpowiedź" autocapitalize="off" spellcheck="false">
         <button class="go" style="width:auto;flex:0 0 auto">OK</button>
@@ -227,7 +260,8 @@ const norm = s => s.toLowerCase().replace(/[’`´]/g, "'").replace(/\s+/g, " ")
 const today = () => new Date().toISOString().slice(0, 10);
 
 const goalId = S && S.param("goal");
-const mode = S && S.param("tryb") === "test" ? "test" : "nauka";
+const tryb = S && S.param("tryb");
+const mode = tryb === "test" ? "test" : tryb === "fiszki" ? "fiszki" : "nauka";   // R-119: fiszki
 let studentName = "";   // R-49: imię ucznia do pochwały na końcu rundy
 let goal = null, card = null, items = [], lv = {}, learned = new Set(), G = null, cur = null, english = false, skroty = false;
 const k = it => it.setId + "\u0000" + it.key;
@@ -658,7 +692,7 @@ async function init() {
       lv[p.setId + "\u0000" + p.itemKey] = { l: p.level, err: "" };
       if (p.learned) learned.add(p.setId + "\u0000" + p.itemKey);
     });
-    $("title").textContent = goal.name + (mode === "test" ? " — test" : " — nauka");
+    $("title").textContent = goal.name + (mode === "test" ? " — test" : mode === "fiszki" ? " — fiszki" : " — nauka");
     if (!items.length) { fail("Ten cel nie ma pytań. Poproś rodzica o sprawdzenie materiału."); return; }
     if (items.some(it => it.question.includes("[europa ")))
       EUROPA = await fetch("../../obrazy/europa.svg").then(r => r.ok ? r.text() : "").catch(() => "");
@@ -745,6 +779,7 @@ function loadTest() {
 }
 
 function start() {
+  if (mode === "fiszki") { startFiszki(); return; }
   const need = Math.max(1, goal.need || 3);
   const resumed = mode !== "test" ? loadRound(need) : null;
   $("resumeNote").classList.add("hide");
@@ -776,7 +811,8 @@ function start() {
     const ROUND = O.roundSize;
     let fresh = items.filter(it => !learned.has(k(it)));
     if (O.learnOrder === "losowo") fresh = shuffle(fresh);
-    const w = it => { const s = lv[k(it)] || { l: 0 }; return (MAXL + 1 - s.l) + (s.err === today() ? 3 : 0) + Math.random() * 2; };
+    const trudne = trudneFiszki();   // R-119: „nie wiedziałem” w fiszkach → wcześniej w powtórce
+    const w = it => { const s = lv[k(it)] || { l: 0 }; return (MAXL + 1 - s.l) + (s.err === today() ? 3 : 0) + (trudne.has(k(it)) ? 4 : 0) + Math.random() * 2; };
     const round = fresh.length ? fresh.slice(0, ROUND) : items.slice().sort((a, b) => w(b) - w(a)).slice(0, Math.min(ROUND, items.length));
     G = { mode, round, need, streak: new Map(round.map(it => [it, 0])), wait: new Map(round.map(it => [it, 0])),
           intro: round.filter(it => !learned.has(k(it))), introAt: 0, introTotal: 0, later: fresh.length - round.length,
@@ -806,7 +842,7 @@ function showIntro() {
   renderStatus();
   $("introCount").textContent = `nowe pytanie ${G.introAt + 1} z ${G.introTotal}`;
   showTranscript = true;
-  const q = qHtml(it.question), a = `<span class="gap ok">${optHtml(it.answers[0])}</span>`;
+  const q = qHtml(it.question), a = `<span class="gap ok">${wzorHtml(it)}</span>`;
   $("introQ").innerHTML = (q.includes("___") ? q.replace(/___/g, a) : q + " → " + a) + (isSetQ(it) ? ansClock(it, false) : "");
   $("introQ").insertAdjacentHTML("beforeend", kodHtml(it));
   $("introHint").innerHTML = hintHtml(it.hint);
@@ -893,7 +929,20 @@ function next() {
     || (how === "mieszane" && (G.mode === "test" ? Math.random() < 0.5 : level < O.typeFromLevel)));
   if (listen) setTimeout(() => playListen(cur, 0.9, $("q").querySelector(".lis")), 250);
   $("clockForm").classList.toggle("hide", !isSetQ(cur));
-  if (isSetQ(cur)) {
+  $("multiInfo").classList.add("hide"); $("multiOk").classList.add("hide");
+  if (cur.multi) {
+    // R-118: zaznacz wszystkie dobre — zawsze opcje, niezależnie od sposobu odpowiadania w celu
+    $("typeForm").classList.add("hide");
+    const opts = opcjeWiele(cur);
+    $("choices").classList.remove("pics");
+    $("choices").innerHTML = opts.map(o => `<button class="choice multi" aria-pressed="false" data-v="${esc(o)}">${optHtml(o)}</button>`).join("");
+    $("choices").classList.remove("hide");
+    $("multiInfo").textContent = `Zaznacz ${cur.answers.length} ${odm(cur.answers.length)}, potem „Sprawdź”.`;
+    $("multiInfo").classList.remove("hide");
+    $("multiOk").disabled = true; $("multiOk").classList.remove("hide");
+    pokazSkroty($("qSkroty"), cur, opts, false);
+    $("choices").querySelector("button").focus();
+  } else if (isSetQ(cur)) {
     // R-67: zawsze ustawianie wskazówek, niezależnie od sposobu odpowiadania w celu
     $("typeForm").classList.add("hide");
     $("choices").classList.add("hide"); $("choices").innerHTML = "";
@@ -911,6 +960,34 @@ function next() {
     $("choices").classList.add("hide"); $("choices").innerHTML = "";
     $("typeForm").classList.remove("hide"); $("typeIn").value = ""; $("typeIn").disabled = false; $("typeIn").focus();
   }
+}
+
+/* ---------- R-118: wielokrotny wybór („zaznacz wszystkie dobre”, wszystko albo nic) ---------- */
+const WIELE_SEP = " | ";
+/** Wzorcowa odpowiedź do pokazania: pierwsza albo wszystkie dobre przy wielokrotnym wyborze. */
+const wzor = it => it.multi ? it.answers.join(", ") : it.answers[0];
+const wzorHtml = it => it.multi ? it.answers.map(optHtml).join(", ") : optHtml(it.answers[0]);
+const odm = n => n === 1 ? "odpowiedź" : n < 5 ? "odpowiedzi" : "odpowiedzi";
+/** Opcje: wszystkie dobre + błędne (razem do 6, co najmniej 2 błędne, gdy są), wymieszane. Ta sama zasada na serwerze. */
+function opcjeWiele(it) {
+  const zle = shuffle([...it.wrong]);
+  const ile = Math.max(Math.min(2, zle.length), Math.min(zle.length, 6 - it.answers.length));
+  return shuffle([...it.answers, ...zle.slice(0, ile)]);
+}
+const wybraneWiele = () => [...$("choices").querySelectorAll("button.sel")].map(b => /** @type {HTMLElement} */ (b).dataset.v || "");
+const dobraWiele = (it, v) => {
+  const a = new Set(it.answers.map(x => x.trim().toLowerCase()));
+  const w = new Set(String(v).split("|").map(x => x.trim().toLowerCase()).filter(Boolean));
+  return a.size === w.size && [...a].every(x => w.has(x));
+};
+/** Po sprawdzeniu: zielone dobre zaznaczone, czerwone złe zaznaczone, przerywana ramka — dobre przeoczone. */
+function oznaczWiele() {
+  $("choices").querySelectorAll("button").forEach(b => {
+    const v = /** @type {HTMLElement} */ (b).dataset.v || "", dobra = cur.answers.includes(v), zazn = b.classList.contains("sel");
+    b.classList.toggle("good", dobra && zazn);
+    b.classList.toggle("badc", !dobra && zazn);
+    b.classList.toggle("missed", dobra && !zazn);
+  });
 }
 
 /** Porównanie odpowiedzi (R-56, ustawienia celu): wielkość liter, znaki na końcu, polskie litery, jedna literówka;
@@ -936,7 +1013,7 @@ function oneTypo(a, b) {
 }
 const sameAnswer = (a, v) => sameAnswer0(a, v) || (O.acceptNoPolish && bare(a) === bare(v))
   || (O.allowTypo && (O.acceptNoPolish ? oneTypo(bare(a), bare(v)) : oneTypo(canon(a), canon(v))));
-const spellNote = v => isSetQ(cur) ? "" : cur.answers.some(a => sameAnswer0(a, v)) ? "" : `<small>Pisze się: <b>${esc(cur.answers.find(a => sameAnswer(a, v)) || cur.answers[0])}</b></small>`;
+const spellNote = v => isSetQ(cur) || cur.multi ? "" : cur.answers.some(a => sameAnswer0(a, v)) ? "" : `<small>Pisze się: <b>${esc(cur.answers.find(a => sameAnswer(a, v)) || cur.answers[0])}</b></small>`;
 /** Podpowiedź, gdy odpowiedź odrzuciło tylko ustawienie rodzica (wielkie litery, znak na końcu, polskie litery). */
 function whyWrong(v) {
   const lo = s => String(s).toLowerCase().replace(/\s+/g, " ").trim(), np = s => s.replace(/[.!?,;:]+$/g, "").trim();
@@ -948,7 +1025,7 @@ function whyWrong(v) {
   }
   return "";
 }
-const isRight = v => isSetQ(cur)
+const isRight = v => cur.multi ? dobraWiele(cur, v) : isSetQ(cur)
   ? cur.answers.some(a => clockAt(a) !== null && clockAt(a) === clockAt(v))   // R-67: tarcza 12-godzinna
   : cur.answers.some(a => sameAnswer(a, v));
 
@@ -973,7 +1050,7 @@ function answer(v, btn) {
       return;
     }
     if (btn) btn.classList.add("good");
-    showQ(cur, cur.answers[0]);
+    showQ(cur, wzor(cur));
     $("fb").className = "fb ok"; $("fb").textContent = "Tak, teraz dobrze. Wróci jeszcze za chwilę.";
     lockInputs(); $("nextBtn").classList.remove("hide"); $("nextBtn").focus(); afterAnswer(true); pokazWynik();
     return;
@@ -981,6 +1058,7 @@ function answer(v, btn) {
   // pierwsza próba: liczy się do postępu
   const nowLearned = G.mode !== "test" && ok && G.streak.get(cur) + 1 >= G.need && !learned.has(k(cur));
   S.answer(cur.setId, cur.key, ok, nowLearned);
+  if (ok) odznaczTrudne(cur);   // R-119: dobra odpowiedź w nauce zdejmuje znacznik z fiszek
   if (nowLearned) { learned.add(k(cur)); G.newlyLearned++; }
   const s = lv[k(cur)] || (lv[k(cur)] = { l: 0, err: "" });
   s.l = ok ? Math.min(MAXL, s.l + 1) : Math.max(0, s.l - 2);
@@ -989,9 +1067,9 @@ function answer(v, btn) {
     if (ok) G.good++; else G.mistakes.push(cur);
     saveTest();
     if (btn) btn.classList.add(ok ? "good" : "badc");
-    showQ(cur, cur.answers[0]);
+    showQ(cur, wzor(cur));
     $("fb").className = "fb " + (ok ? "ok" : "no");
-    $("fb").innerHTML = ok ? "Dobrze!" + spellNote(v) : `Źle. Poprawnie: <b>${optHtml(cur.answers[0])}</b>` + (isSetQ(cur) ? `<small>Twój zegar: ${esc(v)}</small>` + ansClock(cur) : btn ? "" : (w => w ? `<small>${w}</small>` : "")(whyWrong(v)));
+    $("fb").innerHTML = ok ? "Dobrze!" + spellNote(v) : `Źle. Poprawnie: <b>${wzorHtml(cur)}</b>` + (isSetQ(cur) ? `<small>Twój zegar: ${esc(v)}</small>` + ansClock(cur) : btn ? "" : (w => w ? `<small>${w}</small>` : "")(whyWrong(v)));
     $("fb").classList.remove("hide");
     lockInputs(); $("nextBtn").classList.remove("hide"); $("nextBtn").focus(); afterAnswer(); pokazWynik();
     return;
@@ -1000,7 +1078,7 @@ function answer(v, btn) {
   if (ok) {
     G.good++; G.streak.set(cur, G.streak.get(cur) + 1);
     if (btn) btn.classList.add("good");
-    showQ(cur, cur.answers[0]);
+    showQ(cur, wzor(cur));
     $("fb").className = "fb ok";
     $("fb").innerHTML = G.streak.get(cur) >= G.need
       ? "Dobrze! To pytanie zaliczone ✓" + (nowLearned ? "<small>Poznane w trybie nauki.</small>" : "")
@@ -1016,8 +1094,16 @@ function answer(v, btn) {
     const tr = $("q").querySelector(".transcript"); if (tr) tr.classList.remove("hide");
     $("fb").className = "fb no";
     const set = isSetQ(cur);
-    $("fb").innerHTML = `Poprawnie: <b>${optHtml(cur.answers[0])}</b>${set ? `<small>Twój zegar pokazuje ${esc(v)}.</small>` + ansClock(cur) : ""}${!btn && !set && whyWrong(v) ? `<small>${whyWrong(v)}</small>` : ""}${cur.hint ? `<small>${hintHtml(cur.hint)}</small>` : ""}<small>Popraw: ${set ? "ustaw wskazówki jeszcze raz i kliknij „Sprawdź”" : $("typeForm").classList.contains("hide") ? "kliknij dobrą odpowiedź" : "wpisz dobrą odpowiedź"}.</small>`;
+    $("fb").innerHTML = `Poprawnie: <b>${wzorHtml(cur)}</b>${set ? `<small>Twój zegar pokazuje ${esc(v)}.</small>` + ansClock(cur) : ""}${!btn && !set && whyWrong(v) ? `<small>${whyWrong(v)}</small>` : ""}${cur.hint ? `<small>${hintHtml(cur.hint)}</small>` : ""}<small>Popraw: ${set ? "ustaw wskazówki jeszcze raz i kliknij „Sprawdź”" : $("typeForm").classList.contains("hide") ? (cur.multi ? "zaznacz wszystkie dobre i kliknij „Sprawdź”" : "kliknij dobrą odpowiedź") : "wpisz dobrą odpowiedź"}.</small>`;
     if (!$("typeForm").classList.contains("hide")) { $("typeIn").value = ""; $("typeIn").focus(); }
+    else if (cur.multi) {
+      // poprawka: złe opcje wyłączone, zaznaczenie od nowa
+      $("choices").querySelectorAll("button").forEach(b => {
+        b.classList.remove("sel", "good", "badc", "missed"); b.setAttribute("aria-pressed", "false");
+        if (!cur.answers.includes(b.dataset.v)) b.disabled = true;
+      });
+      $("multiOk").disabled = true;
+    }
     else $("choices").querySelectorAll("button").forEach(b => { if (!isRight(b.dataset.v)) b.disabled = true; });
   }
   $("fb").classList.remove("hide");  pokazWynik();
@@ -1037,11 +1123,29 @@ function pokazWynik() {
 
 function lockInputs() {
   $("choices").querySelectorAll("button").forEach(b => b.disabled = true);
+  $("multiOk").disabled = true;
   if (CL && isSetQ(cur)) { CL.locked = true; CL.drag = null; drawSetClock(); }
   $("typeIn").disabled = true;
 }
 
-$("choices").onclick = e => { const b = e.target.closest("button"); if (b && !b.disabled) answer(b.dataset.v, b); };
+$("choices").onclick = e => {
+  const b = e.target.closest("button");
+  if (!b || b.disabled) return;
+  if (cur && cur.multi) {   // R-118: zaznaczanie; odpowiedź dopiero po „Sprawdź”
+    const on = !b.classList.contains("sel");
+    b.classList.toggle("sel", on); b.setAttribute("aria-pressed", String(on));
+    $("multiOk").disabled = wybraneWiele().length !== cur.answers.length;
+    return;
+  }
+  answer(b.dataset.v, b);
+};
+$("multiOk").onclick = () => {
+  if (!cur || !cur.multi) return;
+  const v = wybraneWiele().join(WIELE_SEP);
+  const bylaPoprawka = cur.fixing;
+  answer(v, document.createElement("button"));   // przycisk-atrapa: wybór z opcji, bez uwag o pisowni
+  if (!bylaPoprawka || isRight(v)) oznaczWiele();
+};
 $("typeForm").onsubmit = e => { e.preventDefault(); const v = $("typeIn").value; if (v.trim()) answer(v); };
 $("nextBtn").onclick = () => { stopListening(); sayToken++; clearSay($("quizSay")); next(); };
 $("againBtn").onclick = () => { zapomnijKoniec(); start(); };
@@ -1070,6 +1174,7 @@ function pokazZapamietanyKoniec() {
   $("endTitle").textContent = d.title; $("endScore").textContent = d.score; $("endInfo").textContent = d.info;
   $("endMistakes").innerHTML = d.mistakes; $("againBtn").textContent = d.again;
   if (d.test) { $("testBtn").setAttribute("href", d.test); $("testBtn").classList.remove("hide"); } else $("testBtn").classList.add("hide");
+  if (mode === "fiszki") $("testBtn").textContent = "Ćwicz w nauce";
   ["scrLoad", "scrPlay"].forEach(x => $(x).classList.add("hide"));
   $("scrEnd").classList.remove("hide");
   return true;
@@ -1102,10 +1207,97 @@ function finish() {
     else $("againBtn").textContent = "Następna runda";
   }
   $("endMistakes").innerHTML = g.mistakes.length
-    ? "Do powtórki:<br>" + g.mistakes.map(m => `${qHtml(m.question, true)} → <b>${optHtml(m.answers[0])}</b>`).join("<br>") : "";
+    ? "Do powtórki:<br>" + g.mistakes.map(m => `${qHtml(m.question, true)} → <b>${wzorHtml(m)}</b>`).join("<br>") : "";
   ($("testBtn").classList.contains("hide") ? $("againBtn") : $("testBtn")).focus();
   zapamietajKoniec();
 }
+
+/* ---------- R-119: fiszki ----------
+   Samoocena ucznia porządkuje tylko powtórki: „nie wiedziałem” → pytanie wcześniej w nauce (znacznik w pamięci przeglądarki,
+   zdejmowany dobrą odpowiedzią w nauce). Nic nie idzie do postępu: bez „poznanych”, gwiazdek i celu. */
+const FKEY = () => S.studentKey("cwicz-fiszki-trudne-" + goalId);
+const trudneFiszki = () => new Set(lsGet(FKEY()) || []);
+function odznaczTrudne(it) { const t = trudneFiszki(); if (t.delete(k(it))) lsSet(FKEY(), t.size ? [...t] : null); }
+function oznaczTrudne(it) { const t = trudneFiszki(); t.add(k(it)); lsSet(FKEY(), [...t]); }
+const FISZEK_W_SERII = 20;
+
+function startFiszki() {
+  const t = trudneFiszki();
+  const w = it => { const s = lv[k(it)] || { l: 0 }; return (t.has(k(it)) ? 10 : 0) + (MAXL + 1 - s.l) + Math.random() * 3; };
+  const kolejka = items.slice().sort((a, b) => w(b) - w(a)).slice(0, Math.min(FISZEK_W_SERII, items.length));
+  G = { mode: "fiszki", kolejka, wszystkich: kolejka.length, pierwsza: new Map(), prawieRaz: new Set(), doPowtorki: [], startedAt: new Date().toISOString() };
+  ["scrLoad", "scrEnd"].forEach(x => $(x).classList.add("hide"));
+  $("scrPlay").classList.remove("hide");
+  $("quiz").classList.add("hide"); $("intro").classList.add("hide"); $("flash").classList.remove("hide");
+  pokazFiszke();
+}
+
+function pokazFiszke() {
+  cur = G.kolejka[0];
+  if (!cur) { koniecFiszek(); return; }
+  $("flash").dataset.item = cur.setId + "|" + cur.key;   // dla testów end-to-end
+  const ocenione = G.pierwsza.size;
+  $("status").textContent = `Fiszki: ${ocenione} z ${G.wszystkich} ocenione` + (G.kolejka.length > G.wszystkich - ocenione ? ` · ${G.kolejka.length - (G.wszystkich - ocenione)} do powtórki w tej serii` : "");
+  $("roundBar").style.width = (ocenione / G.wszystkich * 100) + "%";
+  $("learnStatus").textContent = ""; $("learnBarBox").classList.add("hide");
+  $("flashCount").textContent = G.pierwsza.has(cur) ? "znowu ta karta" : `karta ${ocenione + 1} z ${G.wszystkich}`;
+  const q = qHtml(cur.question);
+  $("flashFront").innerHTML = (q.includes("___") ? q.replace(/___/g, '<span class="gap">?</span>') : q) + kodHtml(cur);
+  $("flashBack").classList.add("hide"); $("flashBack").innerHTML = "";
+  $("flashTip").classList.remove("hide"); $("flashOceny").classList.add("hide");
+  pokazSkroty($("flashSkroty"), cur, [], false);
+  $("flashCard").focus();
+}
+
+function odwrocFiszke() {
+  if (!cur || !$("flashBack").classList.contains("hide")) return;
+  $("flashBack").innerHTML = `<span class="gap ok">${wzorHtml(cur)}</span>` + (isSetQ(cur) ? ansClock(cur, false) : "") +
+    (cur.hint ? `<div class="muted" style="margin-top:8px">${hintHtml(cur.hint)}</div>` : "");
+  $("flashBack").classList.remove("hide"); $("flashTip").classList.add("hide"); $("flashOceny").classList.remove("hide");
+  pokazSkroty($("flashSkroty"), cur, [], true);
+  /** @type {HTMLElement} */ ($("flashOceny").querySelector("button")).focus();
+}
+
+/** 0 = nie wiedziałem (wraca po 3 kartach), 1 = prawie (wraca raz, po 6 kartach), 2 = wiedziałem. */
+function ocenFiszke(ocena) {
+  if (!cur || $("flashBack").classList.contains("hide")) return;
+  const it = G.kolejka.shift();
+  if (!G.pierwsza.has(it)) G.pierwsza.set(it, ocena);
+  if (ocena === 0) {
+    oznaczTrudne(it);
+    if (!G.doPowtorki.includes(it)) G.doPowtorki.push(it);
+    G.kolejka.splice(Math.min(3, G.kolejka.length), 0, it);
+  } else if (ocena === 1 && !G.prawieRaz.has(it)) {
+    G.prawieRaz.add(it);
+    G.kolejka.splice(Math.min(6, G.kolejka.length), 0, it);
+  }
+  pokazFiszke();
+}
+
+function koniecFiszek() {
+  const g = G; G = null; cur = null;
+  $("scrPlay").classList.add("hide"); $("flash").classList.add("hide"); $("scrEnd").classList.remove("hide");
+  const ile = o => [...g.pierwsza.values()].filter(x => x === o).length;
+  const who = studentName ? ", " + studentName : "";
+  $("endTitle").textContent = `Seria fiszek za tobą${who}!`;
+  $("endScore").textContent = `😎 ${ile(2)} · 🤔 ${ile(1)} · 😕 ${ile(0)}`;
+  $("endInfo").textContent = `Przejrzane karty: ${g.wszystkich}. Fiszki nie liczą się do celu — ` +
+    (g.doPowtorki.length ? "karty „nie wiedziałem” wrócą wcześniej w nauce." : "sprawdź się w nauce albo w teście.");
+  $("endMistakes").innerHTML = g.doPowtorki.length
+    ? "Do powtórki:<br>" + g.doPowtorki.map(m => `${qHtml(m.question, true)} → <b>${wzorHtml(m)}</b>`).join("<br>") : "";
+  $("againBtn").textContent = "🃏 Następna seria";
+  $("testBtn").textContent = "Ćwicz w nauce"; $("testBtn").href = goalLink(false); $("testBtn").classList.remove("hide");
+  $("againBtn").focus();
+  zapamietajKoniec();
+}
+
+$("flashCard").onclick = odwrocFiszke;
+$("flashOceny").onclick = e => { const b = e.target.closest("button[data-ocena]"); if (b) ocenFiszke(Number(b.dataset.ocena)); };
+document.addEventListener("keydown", e => {
+  if (mode !== "fiszki" || !cur || $("flash").classList.contains("hide") || e.target.closest("dialog, input, textarea")) return;
+  if ((e.key === " " || e.key === "Enter") && $("flashBack").classList.contains("hide")) { e.preventDefault(); odwrocFiszke(); }
+  else if (["1", "2", "3"].includes(e.key)) { e.preventDefault(); ocenFiszke(Number(e.key) - 1); }
+});
 
 /* ---------- R-103: zgłoszenie pytania ---------- */
 /** Pytanie na ekranie: „Poznaj” albo zwykłe pytanie (nauka i test). */

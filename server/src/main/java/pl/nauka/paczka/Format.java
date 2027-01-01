@@ -21,8 +21,14 @@ public final class Format {
      * W treści i wyjaśnieniu mogą być znaczniki jak w formacie importu ({@code [obraz flagi/pl.svg]}),
      * a obrazek z paczki: {@code [obraz sha256:<64 znaki hex>.svg]}.
      */
+    /** wielokrotny (R-118): trzeba zaznaczyć wszystkie „odpowiedzi” (każda to osobna dobra opcja) i żadnej z „bledne”. */
     public record Pytanie(String id, String tresc, List<String> odpowiedzi, List<String> bledne, String wyjasnienie,
-                          Kod kod, Integer trudnosc, Boolean odwrotne) {}
+                          Kod kod, Integer trudnosc, Boolean odwrotne, Boolean wielokrotny) {
+        public Pytanie(String id, String tresc, List<String> odpowiedzi, List<String> bledne, String wyjasnienie,
+                       Kod kod, Integer trudnosc, Boolean odwrotne) {
+            this(id, tresc, odpowiedzi, bledne, wyjasnienie, kod, trudnosc, odwrotne, null);
+        }
+    }
 
     public record Zestaw(Integer format, String id, String temat, String nazwa, Integer kolejnosc, List<Pytanie> pytania) {}
 

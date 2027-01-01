@@ -62,11 +62,17 @@ public class LearnService {
     public record Postep(int zaliczone, int pytan, int need, int nowePozniej, int poznane, int wszystkie) {}
 
     /**
-     * Pytanie: tresc ze znacznikami rysunków (jak w materiale), sposob: wybor / wpisz / zegar.
+     * Pytanie: tresc ze znacznikami rysunków (jak w materiale), sposob: wybor / wpisz / zegar / wiele (R-118: zaznacz „ile”
+     * odpowiedzi z opcji; w POST …/odpowiedz wszystkie wybrane rozdzielone „|”, np. {"odpowiedz": "UP | UV"}).
      * W etapie „poznaj” jest też odpowiedz (wzorcowa) i podpowiedz; nowe = „nowe pytanie X z Y”.
      */
     public record Pytanie(String setId, String key, String tresc, String sposob, List<String> opcje, String odpowiedz, String podpowiedz,
-                         Integer nowe, Integer noweZ, boolean poprawka) {}
+                         Integer nowe, Integer noweZ, boolean poprawka, Integer ile) {
+        public Pytanie(String setId, String key, String tresc, String sposob, List<String> opcje, String odpowiedz, String podpowiedz,
+                       Integer nowe, Integer noweZ, boolean poprawka) {
+            this(setId, key, tresc, sposob, opcje, odpowiedz, podpowiedz, nowe, noweZ, poprawka, null);
+        }
+    }
 
     /** Wynik odpowiedzi: dobrze, poprawna (wzorcowa), poprawka = trzeba odpowiedzieć jeszcze raz; seria z need; uwagi. */
     public record Wynik(boolean dobrze, String odpowiedz, String poprawna, boolean poprawka, boolean zaliczone, int seria, int need,
@@ -290,7 +296,7 @@ public class LearnService {
             GoalService.PoolItem it = c.byKey.get(r.path("intro").get(introAt).asText());
             save(c, ResumeService.RUNDA, r);
             return new Ekran(NAUKA, "poznaj", postepRundy(c, r),
-                new Pytanie(it.setId(), it.key(), it.question(), null, null, it.answers().get(0), it.hint(), introAt + 1, r.path("introTotal").asInt(), false),
+                new Pytanie(it.setId(), it.key(), it.question(), null, null, wzor(it), it.hint(), introAt + 1, r.path("introTotal").asInt(), false),
                 null, null, null);
         }
         String cur = r.path("cur").asText(null);
@@ -335,7 +341,7 @@ public class LearnService {
         String cur = r.path("cur").asText(null);
         if (cur == null || r.path("answered").asBoolean()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Nie ma pytania do odpowiedzi — POST …/dalej");
         GoalService.PoolItem it = c.byKey.get(cur);
-        boolean ok = c.check.isRight(it.question(), it.answers(), value);
+        boolean ok = dobrze(c, it, value);
         int idx = strings(r.path("round")).indexOf(cur);
         ArrayNode streak = (ArrayNode) r.path("streak");
         ObjectNode n = (ObjectNode) r.path("n");
@@ -343,10 +349,10 @@ public class LearnService {
         if (r.path("fixing").asBoolean()) {
             // poprawka po błędzie: nie liczy się do postępu
             if (!ok) {
-                w = new Wynik(false, value, it.answers().get(0), true, false, 0, c.need, null, c.check.almost(it.answers(), value), it.hint());
+                w = new Wynik(false, value, wzor(it), true, false, 0, c.need, null, it.multi() ? null : c.check.almost(it.answers(), value), it.hint());
             } else {
                 r.put("answered", true);
-                w = new Wynik(true, value, it.answers().get(0), false, false, streak.get(idx).asInt(), c.need, null, null, null);
+                w = new Wynik(true, value, wzor(it), false, false, streak.get(idx).asInt(), c.need, null, null, null);
             }
         } else {
             int s = streak.get(idx).asInt();
@@ -359,15 +365,15 @@ public class LearnService {
                 inc(n, "good");
                 streak.set(idx, mapper.getNodeFactory().numberNode(s + 1));
                 r.put("answered", true);
-                w = new Wynik(true, value, it.answers().get(0), false, s + 1 >= c.need, s + 1, c.need,
-                    c.check.spelling(it.question(), it.answers(), value), null, null);
+                w = new Wynik(true, value, wzor(it), false, s + 1 >= c.need, s + 1, c.need,
+                    it.multi() ? null : c.check.spelling(it.question(), it.answers(), value), null, null);
             } else {
                 inc(n, "bad");
                 streak.set(idx, mapper.getNodeFactory().numberNode(0));
                 ((ArrayNode) r.path("wait")).set(idx, mapper.getNodeFactory().numberNode(WAIT_AFTER_ERROR));
                 if (!strings(r.path("mistakes")).contains(cur)) ((ArrayNode) r.path("mistakes")).add(cur);
                 r.put("fixing", true);
-                w = new Wynik(false, value, it.answers().get(0), true, false, 0, c.need, null, c.check.almost(it.answers(), value), it.hint());
+                w = new Wynik(false, value, wzor(it), true, false, 0, c.need, null, it.multi() ? null : c.check.almost(it.answers(), value), it.hint());
             }
         }
         r.set("result", mapper.valueToTree(w));
@@ -454,7 +460,7 @@ public class LearnService {
         if (i >= t.path("plan").size()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Test się skończył — POST …/dalej");
         String key = t.path("plan").get(i).asText();
         GoalService.PoolItem it = c.byKey.get(key);
-        boolean ok = c.check.isRight(it.question(), it.answers(), value);
+        boolean ok = dobrze(c, it, value);
         progress.record(c.student, List.of(new ProgressService.AnswerEvent(UUID.randomUUID().toString(), it.setId(), it.key(), ok,
             Instant.now().toString(), null)));
         if (ok) t.put("good", t.path("good").asInt() + 1);
@@ -462,8 +468,9 @@ public class LearnService {
         t.put("i", i + 1);
         t.put("answered", true);
         t.put("at", System.currentTimeMillis());
-        Wynik w = new Wynik(ok, value, it.answers().get(0), false, false, 0, 1,
-            ok ? c.check.spelling(it.question(), it.answers(), value) : null, ok ? null : c.check.almost(it.answers(), value), null);
+        Wynik w = new Wynik(ok, value, wzor(it), false, false, 0, 1,
+            ok && !it.multi() ? c.check.spelling(it.question(), it.answers(), value) : null,
+            ok || it.multi() ? null : c.check.almost(it.answers(), value), null);
         t.set("result", mapper.valueToTree(w));
         save(c, ResumeService.TEST, t);
         return new Ekran(TEST, "wynik", new Postep(i + 1, t.path("plan").size(), 1, 0, c.learnedCount(), c.items.size()),
@@ -491,6 +498,7 @@ public class LearnService {
         String how = test ? c.o.answerTest() : c.o.answerLearn();
         String way;
         if (AnswerCheck.isSetClock(it.question())) way = "zegar";
+        else if (it.multi()) way = "wiele";   // R-118: zawsze zaznaczanie z opcji
         else {
             boolean listen = it.question().contains("[słuchaj"), pics = PIC_OPTION.matcher(it.answers().get(0).trim()).matches();
             int level = c.level.getOrDefault(k(it), 0);
@@ -501,7 +509,9 @@ public class LearnService {
         }
         s.put("way", way);
         ArrayNode opts = s.putArray("opts");
-        if ("wybor".equals(way)) {
+        if ("wiele".equals(way)) {
+            opcjeWielokrotne(it).forEach(opts::add);
+        } else if ("wybor".equals(way)) {
             List<String> wrong = new ArrayList<>(bledne(it, c.items));
             Collections.shuffle(wrong);
             List<String> o = new ArrayList<>(new LinkedHashSet<>(wrong.subList(0, Math.min(3, wrong.size()))));
@@ -516,6 +526,36 @@ public class LearnService {
      * i w tę samą stronę (dla „cow” → „kot”, „ryba”, „koń”), bez tych, które też byłyby dobre; gdy w zestawie nic — z całej puli.
      * Ta sama zasada w „Ćwicz” (apps/cwicz) i w apce na Androida.
      */
+    /** Wzorcowa odpowiedź do pokazania: pierwsza albo — przy wielokrotnym wyborze — wszystkie dobre po przecinku. */
+    static String wzor(GoalService.PoolItem it) {
+        return it.multi() ? String.join(", ", it.answers()) : it.answers().get(0);
+    }
+
+    /** R-118: wielokrotny wybór „wszystko albo nic” — wybrane (rozdzielone „|”) = dokładnie zbiór dobrych odpowiedzi. */
+    public static boolean wielokrotnaDobra(List<String> dobre, String value) {
+        if (value == null) return false;
+        Set<String> wybrane = new HashSet<>();
+        for (String v : value.split("\\|")) if (!v.isBlank()) wybrane.add(v.trim().toLowerCase(java.util.Locale.ROOT));
+        Set<String> wzor = new HashSet<>();
+        dobre.forEach(a -> wzor.add(a.trim().toLowerCase(java.util.Locale.ROOT)));
+        return wybrane.equals(wzor);
+    }
+
+    private boolean dobrze(Ctx c, GoalService.PoolItem it, String value) {
+        return it.multi() ? wielokrotnaDobra(it.answers(), value) : c.check.isRight(it.question(), it.answers(), value);
+    }
+
+    /** Opcje wielokrotnego wyboru: wszystkie dobre i błędne (razem najwyżej 6 na ekranie, ale zawsze wszystkie dobre), wymieszane. */
+    static List<String> opcjeWielokrotne(GoalService.PoolItem it) {
+        List<String> wrong = new ArrayList<>(it.wrong());
+        Collections.shuffle(wrong);
+        int zle = Math.max(Math.min(2, wrong.size()), Math.min(wrong.size(), 6 - it.answers().size()));
+        List<String> o = new ArrayList<>(it.answers());
+        o.addAll(wrong.subList(0, zle));
+        Collections.shuffle(o);
+        return o;
+    }
+
     public static List<String> bledne(GoalService.PoolItem it, List<GoalService.PoolItem> pula) {
         if (!it.wrong().isEmpty()) return it.wrong();
         Set<String> dobre = new HashSet<>();
@@ -534,8 +574,8 @@ public class LearnService {
 
     private static Pytanie question(GoalService.PoolItem it, ObjectNode s, boolean fixing) {
         String way = s.path("way").asText("wpisz");
-        List<String> opts = "wybor".equals(way) ? strings(s.path("opts")) : null;
-        return new Pytanie(it.setId(), it.key(), it.question(), way, opts, null, null, null, null, fixing);
+        List<String> opts = "wybor".equals(way) || "wiele".equals(way) ? strings(s.path("opts")) : null;
+        return new Pytanie(it.setId(), it.key(), it.question(), way, opts, null, null, null, null, fixing, "wiele".equals(way) ? it.answers().size() : null);
     }
 
     private Wynik lastResult(ObjectNode s) {
@@ -548,7 +588,7 @@ public class LearnService {
     }
 
     private List<Blad> mistakes(Ctx c, ObjectNode s) {
-        return strings(s.path("mistakes")).stream().map(c.byKey::get).map(i -> new Blad(i.question(), i.answers().get(0))).toList();
+        return strings(s.path("mistakes")).stream().map(c.byKey::get).map(i -> new Blad(i.question(), wzor(i))).toList();
     }
 
     private void saveSession(Ctx c, String mode, int questions, int correct, String startedAt) {

@@ -1,6 +1,28 @@
 {
   "versions": [
     {
+      "version": "1.56.0",
+      "date": "2027-01-01",
+      "title": "Fiszki",
+      "changes": [
+        "🃏 Fiszki na karcie celu: pytanie na przodzie, odpowiedź z wyjaśnieniem na tyle",
+        "Oceniasz się sam: 😕 Nie wiedziałem, 🤔 Prawie, 😎 Wiedziałem — trudne karty wracają w tej samej serii",
+        "„Nie wiedziałem” przesuwa pytanie wcześniej w nauce; fiszki nie liczą się do celu"
+      ]
+    },
+    {
+      "version": "1.55.0",
+      "date": "2027-01-01",
+      "title": "Wielokrotny wybór",
+      "changes": [
+        "Pytania z kilkoma dobrymi odpowiedziami: „Zaznacz 2 odpowiedzi”, potem „Sprawdź”",
+        "Liczy się tylko komplet — wszystkie dobre i żadnej złej",
+        "Po sprawdzeniu widać, które dobre przeoczyłeś",
+        "W edytorze zestawów: dobre odpowiedzi rozdzielasz znakiem &",
+        "W celu przełącznik „☑️ Wielokrotny wybór” — wyłączony pomija takie pytania"
+      ]
+    },
+    {
       "version": "1.54.0",
       "date": "2027-01-01",
       "title": "Laboratorium kluczy",

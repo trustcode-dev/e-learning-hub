@@ -43,6 +43,7 @@ material/
 | `kod` | kod jako tekst, nie obrazek; `kompiluj: true` — CI sprawdza, że się kompiluje (Java) |
 | `trudnosc` | 1–100 (R-70) |
 | `odwrotne` | `true` dla pytania odwróconego (eksport zestawów „w obie strony”) |
+| `wielokrotny` | `true` — wielokrotny wybór (R-118): każda z `odpowiedzi` to osobna dobra opcja i trzeba zaznaczyć **wszystkie** (wszystko albo nic); co najmniej 2 dobre i 1 błędna, razem najwyżej 8; uczeń widzi „Zaznacz N odpowiedzi”. W formacie tekstowym: `pytanie = A & B & C \| zła1, zła2 ; wyjaśnienie` |
 
 ## Kontrole (R-98)
 

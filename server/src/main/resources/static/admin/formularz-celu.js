@@ -86,7 +86,7 @@ const nowyStan = area => ({
   learnOrder: DOMYSLNE_OPCJE.learnOrder, roundSize: DOMYSLNE_OPCJE.roundSize,
   testLen: DOMYSLNE_OPCJE.testLen, testOrder: DOMYSLNE_OPCJE.testOrder,
   answerLearn: DOMYSLNE_OPCJE.answerLearn, typeFrom: DOMYSLNE_OPCJE.typeFromLevel, answerTest: DOMYSLNE_OPCJE.answerTest,
-  ignoreCase: true, ignorePunct: true, acceptNoPolish: true, allowTypo: false, sounds: DOMYSLNE_OPCJE.sounds,
+  ignoreCase: true, ignorePunct: true, acceptNoPolish: true, allowTypo: false, sounds: DOMYSLNE_OPCJE.sounds, multiChoice: DOMYSLNE_OPCJE.multiChoice,
   sayOn: false, sayTries: 5, due: "",
   targets: Object.fromEntries(WSKAZNIKI.map(t => [t.id, { on: t.on, v: t.def }]))
 });
@@ -278,7 +278,7 @@ function FormularzCelu({ tree, studentId, api, poZapisie }) {
       options: { learnOrder: s.learnOrder, roundSize: rnd, testOrder: s.testOrder, testLen: tAll ? NIESKONCZENIE : tl,
         answerLearn: s.answerLearn, typeFromLevel: tf, answerTest: s.answerTest,
         ignoreCase: s.ignoreCase, ignorePunct: s.ignorePunct, acceptNoPolish: s.acceptNoPolish, allowTypo: s.allowTypo,
-        sounds: s.sounds },
+        sounds: s.sounds, multiChoice: s.multiChoice },
       sayTries: s.sayOn && angielski ? s.sayTries : 0, targets, dueDate: s.due || null };
     if (wgTrudnosci && !n) return setMsg({ t: "Żadne pytanie nie pasuje — zmień trudność albo tematy", ok: false });
     if (!body.name) return setMsg({ t: "Wpisz nazwę celu", ok: false });
@@ -398,6 +398,11 @@ function FormularzCelu({ tree, studentId, api, poZapisie }) {
       <${Pole} id="mPolish" checked=${s.acceptNoPolish} onChange=${v => zmien({ acceptNoPolish: v })}>Bez polskich liter też dobrze<//>
       <${Pole} id="mTypo" checked=${s.allowTypo} onChange=${v => zmien({ allowTypo: v })}>Jedna literówka dozwolona (w słowach od 4 liter)<//>
       <div class="now">${przyklady.map((p, i) => html`${i ? html`<br />` : ""}${p}`)}</div>
+    <//>
+    <${Ramka} tytul="☑️ Wielokrotny wybór" id="gMultiBox" off=${!s.multiChoice}
+      teraz=${s.multiChoice ? "Pytania z kilkoma dobrymi odpowiedziami są w puli: uczeń zaznacza wszystkie dobre (widzi, ile ich jest)." : "Pytania z kilkoma dobrymi odpowiedziami są pomijane — w celu zostają tylko pytania z jedną dobrą odpowiedzią."}
+      jak="liczy się tylko komplet: wszystkie dobre i żadnej złej. Wyłącz, jeśli dla ucznia to jeszcze za trudne.">
+      <${Pole} id="gMulti" checked=${s.multiChoice} onChange=${v => zmien({ multiChoice: v })}>Pytania wielokrotnego wyboru w celu<//>
     <//>
     <${Ramka} tytul="🔔 Dźwięki" id="gSoundBox" off=${!s.sounds}
       teraz=${s.sounds ? "Krótki dźwięk po każdej odpowiedzi: wesoły przy dobrej, niski przy złej." : "Bez dźwięków przy odpowiedziach."}
