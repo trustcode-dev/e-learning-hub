@@ -136,6 +136,7 @@ function render(cards, offline) {
           ${g.testUnlocked
             ? `<a class="small" data-test-goal="${esc(g.goal.id)}" href="${link}&tryb=test">${g.path ? "Test z porcji" : "Zrób test"}</a>`
             : `<span class="small locked">🔒 Test po przejściu ${g.path ? "dzisiejszej porcji" : "całego materiału"} w nauce</span>`}
+          ${c.app !== "podzielnosc" ? `<a class="small" data-fiszki-goal="${esc(g.goal.id)}" href="${link}&tryb=fiszki">🃏 Fiszki</a>` : ""}
         </section>`;
       }).join("");
   }

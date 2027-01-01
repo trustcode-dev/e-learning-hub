@@ -132,7 +132,7 @@ Wersja: **0.36** (2026-12-20) · implementacja E1: `apps/angielski/`, `apps/podz
 | [R-116](#r-116) | Rodzic | Logowanie do panelu odciskiem palca (klucze dostępu, passkeys) | POWINNA | E2 | zrobione |
 | [R-117](#r-117) | Rodzic, Materiał | Laboratorium kluczy („silnik pod szybką”) i materiał o passkeys / WebAuthn | POWINNA | E2 | zrobione |
 | [R-118](#r-118) | Uczeń, Materiał | Pytania wielokrotnego wyboru: „Zaznacz N odpowiedzi”, wszystko albo nic | POWINNA | E2 | zrobione |
-| [R-119](#r-119) | Uczeń | Fiszki: odwracanie kart i samoocena, bez wpływu na zaliczenie celu | POWINNA | E2 | zatwierdzone |
+| [R-119](#r-119) | Uczeń | Fiszki: odwracanie kart i samoocena, bez wpływu na zaliczenie celu | POWINNA | E2 | zrobione |
 
 ## Szczegóły
 
@@ -2187,13 +2187,14 @@ Historia:
 - Obszar: Uczeń (Ćwicz)
 - Priorytet: POWINNA
 - Etap: E2
-- Status: zatwierdzone
+- Status: zrobione
 - Zależy od: R-118
 
 Trzeci sposób pracy z pytaniami celu obok nauki i testu: „🃏 Fiszki”. Przód karty — pytanie; stuknięcie albo spacja odwraca kartę: odpowiedź, wyjaśnienie, obrazek i kod. Samoocena: „😕 Nie wiedziałem”, „🤔 Prawie”, „😎 Wiedziałem”; karty „nie wiedziałem” wracają w tej samej serii po kilku innych. Na końcu podsumowanie i lista do powtórki z przejściem do nauki. Samoocena wpływa tylko na kolejność powtórek w nauce — nie liczy się do „poznanych”, gwiazdek ani celu.
 
 Historia:
 - 2027-01-01: zaproponowane przez Claude na pytanie rodzica „co myślisz o dorzuceniu funkcjonalności fiszek?”; zatwierdzone („Tak”).
+- 2027-01-01: zrobione w wersji 1.56.0: link „🃏 Fiszki” na karcie celu na ekranie startowym (cele w „Ćwicz”), seria do 20 kart (najpierw oznaczone „nie wiedziałem”, potem najsłabsze), odwracanie stuknięciem, spacją albo Enterem, ocena przyciskami albo klawiszami 1–3; „nie wiedziałem” wraca po 3 kartach, „prawie” raz po 6; znacznik „nie wiedziałem” w pamięci przeglądarki podnosi pytanie w powtórce nauki i znika po dobrej odpowiedzi w nauce; koniec: 😎 / 🤔 / 😕 z pierwszych ocen, lista do powtórki, „Ćwicz w nauce”. Wielokrotny wybór na tyle karty pokazuje wszystkie dobre; zgłoszenie pytania 🚩 działa też w fiszkach. Test `[R-119]` (e2e fiszki.spec.js).
 
 ## Analizy
 
