@@ -1,182 +1,205 @@
 {
   "format": 1,
   "id": "wa-podstawy",
-  "temat": "it-walidacja",
-  "nazwa": "1 · Co znaczy „podpis jest ważny”",
-  "kolejnosc": 10,
+  "temat": "it-webauthn",
+  "nazwa": "1 · Klucze dostępu (passkeys) — podstawy",
+  "kolejnosc": 53,
   "pytania": [
     {
       "id": "it-wa-podstawy-01",
-      "tresc": "Co sprawdza walidator podpisu jako pierwszy krok kryptograficzny?",
+      "tresc": "Co serwer zapisuje w bazie, gdy dodajesz klucz dostępu (passkey)?",
       "odpowiedzi": [
-        "czy skrót dokumentu zgadza się z podpisanym"
+        "klucz publiczny urządzenia"
       ],
       "bledne": [
-        "czy dokument ma estetyczny wygląd",
-        "czy plik ma mniej niż 10 MB danych",
-        "czy autor ma konto w tym systemie"
+        "odcisk palca użytkownika",
+        "skrót hasła użytkownika",
+        "klucz prywatny urządzenia"
       ],
-      "wyjasnienie": "Zmiana choć jednego bajtu dokumentu zmienia skrót. Potem walidator sprawdza podpis kluczem publicznym z certyfikatu.",
-      "trudnosc": 8
-    },
-    {
-      "id": "it-wa-podstawy-02",
-      "tresc": "Dlaczego poprawny matematycznie podpis to jeszcze nie „ważny podpis”?",
-      "odpowiedzi": [
-        "trzeba też sprawdzić certyfikat, jego status i zaufanie"
-      ],
-      "bledne": [
-        "bo matematyka bywa w podpisach błędna",
-        "bo podpis musi mieć ładną pieczątkę",
-        "bo każdy podpis wygasa po roku"
-      ],
-      "wyjasnienie": "Ktoś może podpisać własnym certyfikatem „Jan Kowalski”. Liczy się łańcuch do zaufanej kotwicy, ważność w czasie podpisu i brak cofnięcia.",
-      "trudnosc": 12
-    },
-    {
-      "id": "it-wa-podstawy-03",
-      "tresc": "Czym jest kotwica zaufania (trust anchor)?",
-      "odpowiedzi": [
-        "certyfikatem, któremu walidator ufa z założenia"
-      ],
-      "bledne": [
-        "pierwszym podpisem złożonym w dokumencie",
-        "kluczem prywatnym osoby podpisującej",
-        "najnowszym certyfikatem w całym łańcuchu"
-      ],
-      "wyjasnienie": "Łańcuch certyfikatów musi kończyć się na kotwicy. W UE kotwice dla podpisów kwalifikowanych pochodzą z list zaufania. [obraz sha256:e9fa43fb235c8e622a272afb6b08eb9f436dd550b8eddf72b96124d3bc9fa649.svg]",
-      "trudnosc": 15
-    },
-    {
-      "id": "it-wa-podstawy-04",
-      "tresc": "Co to znaczy, że certyfikat został cofnięty (unieważniony)?",
-      "odpowiedzi": [
-        "CA ogłosiła, że nie wolno mu już ufać, przed końcem ważności"
-      ],
-      "bledne": [
-        "certyfikat zwyczajnie wygasł z upływem czasu",
-        "właściciel zmienił swoje hasło do konta",
-        "certyfikat przeniesiono na inny komputer"
-      ],
-      "wyjasnienie": "Np. przy kradzieży karty lub zmianie danych. Informację publikuje się w CRL i przez OCSP.",
-      "trudnosc": 14
-    },
-    {
-      "id": "it-wa-podstawy-05",
-      "tresc": "Gdzie certyfikat wskazuje, jak sprawdzić jego status?",
-      "odpowiedzi": [
-        "w rozszerzeniach AIA i CRL Distribution Points"
-      ],
-      "bledne": [
-        "w polu Subject, obok imienia i nazwiska",
-        "w numerze seryjnym samego certyfikatu",
-        "w kluczu publicznym zapisanym w certyfikacie"
-      ],
-      "wyjasnienie": "Kod pokazuje prawdziwy certyfikat z testowego CA: adres OCSP i adres pliku CRL.",
-      "trudnosc": 20,
-      "kod": {
-        "jezyk": "bash",
-        "tekst": "$ openssl x509 -in jan.crt -noout -ext authorityInfoAccess,crlDistributionPoints\nAuthority Information Access:\n    OCSP - URI:http://ocsp.ca.example\n    CA Issuers - URI:http://ca.example/ca.crt\nX509v3 CRL Distribution Points:\n    Full Name:\n      URI:http://ca.example/ca.crl",
-        "kompiluj": false
-      }
-    },
-    {
-      "id": "it-wa-podstawy-06",
-      "tresc": "Po co znacznik czasu przy podpisie?",
-      "odpowiedzi": [
-        "dowodzi, że podpis istniał przed określoną chwilą"
-      ],
-      "bledne": [
-        "zastępuje certyfikat podpisującego",
-        "szyfruje dokument na czas przesyłki",
-        "mówi, ile trwało podpisywanie"
-      ],
-      "wyjasnienie": "Czas wpisany przez podpisującego (signingTime) to tylko deklaracja. Znacznik od TSA jest niezależnym dowodem.",
-      "trudnosc": 18
-    },
-    {
-      "id": "it-wa-podstawy-07",
-      "tresc": "Kto w UE publikuje listę list zaufania (LOTL)?",
-      "odpowiedzi": [
-        "Komisja Europejska"
-      ],
-      "bledne": [
-        "każdy bank centralny osobno",
-        "producent przeglądarki internetowej",
-        "Europejski Bank Inwestycyjny"
-      ],
-      "wyjasnienie": "LOTL wskazuje krajowe listy zaufania i certyfikaty, którymi są podpisane. W Polsce TL prowadzi NCCert (NBP). [obraz sha256:e9fa43fb235c8e622a272afb6b08eb9f436dd550b8eddf72b96124d3bc9fa649.svg]",
-      "trudnosc": 16
-    },
-    {
-      "id": "it-wa-podstawy-08",
-      "tresc": "Walidator nie zdołał pobrać OCSP ani CRL. Jaki wynik powinien zwrócić?",
-      "odpowiedzi": [
-        "INDETERMINATE — brakuje danych"
-      ],
-      "bledne": [
-        "TOTAL-PASSED — brak dowodu cofnięcia",
-        "TOTAL-FAILED — podpis jest fałszywy",
-        "dowolny, zależnie od nastroju"
-      ],
-      "wyjasnienie": "Brak informacji to nie dowód ważności ani nieważności. ETSI EN 319 102-1 ma na to wynik nieokreślony (np. TRY_LATER). [obraz sha256:7275b27df3db0f4da7dabde50469d19cac6ae8a366e21645e3c4f49f6ea8b0a9.svg]",
-      "trudnosc": 22
-    },
-    {
-      "id": "it-wa-podstawy-09",
-      "tresc": "Czy podpis złożony certyfikatem, który dziś już wygasł, może być ważny?",
-      "odpowiedzi": [
-        "tak, jeśli był ważny w chwili podpisu i da się to wykazać"
-      ],
-      "bledne": [
-        "nie, nigdy po wygaśnięciu certyfikatu",
-        "tak, ale tylko przez jeden dzień po wygaśnięciu",
-        "tylko wtedy, gdy podpisujący wyrazi zgodę"
-      ],
-      "wyjasnienie": "Ocenia się stan z chwili podpisu. Do wykazania tej chwili służą znaczniki czasu i dane walidacyjne (poziomy T, LT, LTA).",
+      "wyjasnienie": "Para kluczy powstaje w telefonie. Publiczny idzie na serwer, prywatny zostaje w urządzeniu. Jak wzór pieczątki: serwer umie sprawdzić odcisk, ale pieczątki nie ma. Zobacz na żywo: panel → Uczniowie → 🧪 Laboratorium kluczy.",
       "trudnosc": 20
     },
     {
-      "id": "it-wa-podstawy-10",
-      "tresc": "Co oznacza wynik TOTAL-FAILED? [obraz sha256:7275b27df3db0f4da7dabde50469d19cac6ae8a366e21645e3c4f49f6ea8b0a9.svg]",
+      "id": "it-wa-podstawy-02",
+      "tresc": "Gdzie jest sprawdzany odcisk palca przy logowaniu passkeyem?",
       "odpowiedzi": [
-        "walidator ma pewność, że podpis jest zły"
+        "w bezpiecznym układzie telefonu"
       ],
       "bledne": [
-        "brakuje danych do oceny podpisu",
-        "podpis jest ważny, ale stary",
-        "dokument jest zaszyfrowany"
+        "na serwerze aplikacji",
+        "w skrypcie na stronie",
+        "w chmurze producenta"
       ],
-      "wyjasnienie": "Np. HASH_FAILURE (zmieniony dokument), SIG_CRYPTO_FAILURE (zły podpis) czy REVOKED (cofnięty przed podpisem z dowodem).",
-      "trudnosc": 18
+      "wyjasnienie": "Palec porównuje zamknięty układ w telefonie (Secure Enclave, TEE, StrongBox) i mówi tylko „tak” albo „nie”. Odcisk nigdy nie opuszcza urządzenia.",
+      "trudnosc": 22
+    },
+    {
+      "id": "it-wa-podstawy-03",
+      "tresc": "Co telefon wysyła serwerowi, gdy logujesz się passkeyem?",
+      "odpowiedzi": [
+        "podpis jednorazowego wyzwania"
+      ],
+      "bledne": [
+        "zdjęcie odcisku palca",
+        "zaszyfrowane hasło",
+        "swój klucz prywatny"
+      ],
+      "wyjasnienie": "Serwer losuje wyzwanie, telefon je podpisuje kluczem prywatnym, serwer sprawdza podpis kluczem publicznym. Nic tajnego nie leci przez sieć.",
+      "trudnosc": 24
+    },
+    {
+      "id": "it-wa-podstawy-04",
+      "tresc": "Ktoś wykradł bazę z kluczami publicznymi. Dlaczego nie zaloguje się na Twoje konto?",
+      "odpowiedzi": [
+        "kluczem publicznym nie da się podpisać"
+      ],
+      "bledne": [
+        "klucze publiczne są zaszyfrowane",
+        "baza jest chroniona hasłem",
+        "klucze publiczne wygasają po dniu"
+      ],
+      "wyjasnienie": "Klucz publiczny służy tylko do sprawdzania podpisu. Do złożenia podpisu potrzeba klucza prywatnego, a ten jest w telefonie.",
+      "trudnosc": 26
+    },
+    {
+      "id": "it-wa-podstawy-05",
+      "tresc": "Dlaczego passkey chroni przed fałszywą stroną (phishingiem)?",
+      "odpowiedzi": [
+        "klucz działa tylko dla swojej domeny"
+      ],
+      "bledne": [
+        "użytkownik widzi kłódkę w pasku",
+        "serwer blokuje podejrzane IP",
+        "passkey jest dłuższy od hasła"
+      ],
+      "wyjasnienie": "Przy dodawaniu klucz zostaje przypięty do domeny (rpId). Na stronie o innym adresie przeglądarka go po prostu nie poda — nawet jeśli strona wygląda identycznie.",
+      "trudnosc": 28
+    },
+    {
+      "id": "it-wa-podstawy-06",
+      "tresc": "Po co serwer wysyła za każdym razem nowe, losowe wyzwanie (challenge)?",
+      "odpowiedzi": [
+        "żeby podpisu nie dało się użyć drugi raz"
+      ],
+      "bledne": [
+        "żeby zaszyfrować połączenie",
+        "żeby zmierzyć szybkość łącza",
+        "żeby wybrać algorytm podpisu"
+      ],
+      "wyjasnienie": "Podsłuchany podpis pasuje tylko do jednego wyzwania. Przy następnym logowaniu serwer losuje inne, więc stary podpis jest bezużyteczny (ochrona przed powtórzeniem, replay).",
+      "trudnosc": 28
+    },
+    {
+      "id": "it-wa-podstawy-07",
+      "tresc": "Czym jest passkey synchronizowany (Google, iCloud)?",
+      "odpowiedzi": [
+        "kluczem zaszyfrowanym end-to-end w chmurze"
+      ],
+      "bledne": [
+        "kluczem trzymanym jawnie w chmurze",
+        "kopią odcisku palca w chmurze",
+        "hasłem zapisanym w chmurze"
+      ],
+      "wyjasnienie": "Klucz prywatny trafia do chmury tylko zaszyfrowany kluczem, którego nie ma dostawca. Na nowym telefonie odszyfrujesz go blokadą ekranu starego urządzenia.",
+      "trudnosc": 32
+    },
+    {
+      "id": "it-wa-podstawy-08",
+      "tresc": "Kto może się zalogować passkeyem zapisanym w Twoim telefonie?",
+      "odpowiedzi": [
+        "każdy, kto odblokuje ten telefon"
+      ],
+      "bledne": [
+        "tylko właściciel odcisku palca",
+        "nikt oprócz serwera",
+        "każdy w tej samej sieci Wi-Fi"
+      ],
+      "wyjasnienie": "Passkey otwiera ta sama blokada co ekran: palec, twarz albo PIN. Kto zna PIN telefonu, użyje też klucza — dlatego PIN-u nie zdradzamy.",
+      "trudnosc": 32
+    },
+    {
+      "id": "it-wa-podstawy-09",
+      "tresc": "Serwer ma klucz publiczny n = 33, e = 3. Wysłał wyzwanie 4 i dostał podpis 16. Ile wynosi 16³ mod 33?",
+      "odpowiedzi": [
+        "4"
+      ],
+      "bledne": [
+        "16",
+        "12",
+        "1"
+      ],
+      "wyjasnienie": "16³ = 4096, a 4096 − 124 · 33 = 4. Wynik równa się wyzwaniu, więc podpis jest prawdziwy. To zabawkowe RSA — prawdziwe klucze mają setki cyfr, a passkey zwykle używa krzywych eliptycznych, ale zasada jest ta sama.",
+      "trudnosc": 36
+    },
+    {
+      "id": "it-wa-podstawy-10",
+      "tresc": "Telefon ma klucz prywatny d = 7 (n = 33). Serwer wysłał wyzwanie 2. Ile wynosi podpis 2⁷ mod 33?",
+      "odpowiedzi": [
+        "29"
+      ],
+      "bledne": [
+        "14",
+        "2",
+        "7"
+      ],
+      "wyjasnienie": "2⁷ = 128, a 128 − 3 · 33 = 29. Serwer sprawdza kluczem publicznym e = 3: 29³ mod 33 = 2 — zgadza się z wyzwaniem.",
+      "trudnosc": 38
     },
     {
       "id": "it-wa-podstawy-11",
-      "tresc": "Która norma opisuje procedurę walidacji podpisów AdES?",
+      "tresc": "Zgubiłeś telefon z passkeyem do panelu. Co robisz?",
       "odpowiedzi": [
-        "ETSI EN 319 102-1"
+        "logujesz się inaczej i usuwasz jego klucz"
       ],
       "bledne": [
-        "ETSI TS 119 612",
-        "RFC 3161",
-        "RFC 6960"
+        "nic, klucz sam wygaśnie po nocy",
+        "zmieniasz odcisk palca w telefonie",
+        "zgłaszasz serwerowi swój odcisk"
       ],
-      "wyjasnienie": "119 612 — format list zaufania, RFC 3161 — znaczniki czasu, RFC 6960 — OCSP. Wszystkie są używane przez procedurę z 319 102-1.",
-      "trudnosc": 25
+      "wyjasnienie": "Klucz na serwerze to tylko klucz publiczny zgubionego telefonu. Usuwasz go z listy (hasłem albo kluczem z innego urządzenia) i zgubiony telefon traci dostęp.",
+      "trudnosc": 30
     },
     {
       "id": "it-wa-podstawy-12",
-      "tresc": "Czym jest „polityka walidacji”?",
+      "tresc": "Dlaczego przeglądarka pozwala na passkey tylko przez HTTPS (albo localhost)?",
       "odpowiedzi": [
-        "regułami: jakie algorytmy, poziomy i kotwice przyjąć"
+        "bo wymaga bezpiecznego kontekstu"
       ],
       "bledne": [
-        "regulaminem sklepu internetowego z podpisami",
-        "listą użytkowników z prawem do podpisu",
-        "harmonogramem kopii zapasowych serwera"
+        "bo HTTP nie przesyła JSON-a",
+        "bo klucz jest za długi dla HTTP",
+        "bo serwer nie zna portu 80"
       ],
-      "wyjasnienie": "Np. „wymagaj QESig, odrzuć SHA-1, wymagaj znacznika czasu”. DSS ma domyślną politykę i pozwala ją dostosować.",
-      "trudnosc": 28
+      "wyjasnienie": "WebAuthn działa tylko w bezpiecznym kontekście: bez HTTPS ktoś po drodze mógłby podmienić stronę i jej skrypt. Dlatego panel przez adres IP w sieci domowej nie pokazuje przycisku klucza.",
+      "trudnosc": 34
+    },
+    {
+      "id": "it-wa-podstawy-13",
+      "tresc": "Czy jeden passkey działa na dwóch różnych stronach?",
+      "odpowiedzi": [
+        "nie, każda strona ma własną parę"
+      ],
+      "bledne": [
+        "tak, to jeden klucz do wszystkiego",
+        "tak, jeśli login jest ten sam",
+        "tak, jeśli obie mają HTTPS"
+      ],
+      "wyjasnienie": "Dla każdej domeny (i konta) urządzenie tworzy osobną parę kluczy. Strony nie mogą więc powiązać Cię ze sobą po kluczu, a wyciek z jednej nie dotyka innych.",
+      "trudnosc": 30
+    },
+    {
+      "id": "it-wa-podstawy-14",
+      "tresc": "Serwer stracił bazę. Czym różni się wyciek skrótu hasła od wycieku passkeya?",
+      "odpowiedzi": [
+        "skrót hasła da się łamać, passkey nie"
+      ],
+      "bledne": [
+        "passkey łatwiej złamać niż hasło",
+        "obu nie da się w ogóle złamać",
+        "oba ujawniają odcisk palca"
+      ],
+      "wyjasnienie": "Ze skrótu hasła można zgadywać hasło słownikiem i odgadnąć słabe. Klucz publiczny nie zawiera żadnego sekretu do zgadywania.",
+      "trudnosc": 34
     }
   ]
 }

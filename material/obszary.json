@@ -38,6 +38,12 @@
       "app": "cwicz"
     },
     {
+      "id": "it-webauthn",
+      "obszar": "it",
+      "nazwa": "Bezpieczeństwo · Passkeys i WebAuthn",
+      "app": "cwicz"
+    },
+    {
       "id": "it-sieci",
       "obszar": "it",
       "nazwa": "Infrastruktura · Sieci: DNS, proxy, TLS, WAF",

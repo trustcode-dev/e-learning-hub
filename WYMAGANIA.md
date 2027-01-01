@@ -130,6 +130,7 @@ Wersja: **0.36** (2026-12-20) · implementacja E1: `apps/angielski/`, `apps/podz
 | [R-114](#r-114) | Rodzic | Raport różnic materiału na serwerze względem repozytorium | MOŻE | E2 | do przeglądu |
 | [R-115](#r-115) | Rodzic | Podgląd importu paczki: treść zmian „było / jest” | POWINNA | E2 | zrobione |
 | [R-116](#r-116) | Rodzic | Logowanie do panelu odciskiem palca (klucze dostępu, passkeys) | POWINNA | E2 | zrobione |
+| [R-117](#r-117) | Rodzic, Materiał | Laboratorium kluczy („silnik pod szybką”) i materiał o passkeys / WebAuthn | POWINNA | E2 | zrobione |
 
 ## Szczegóły
 
@@ -2122,6 +2123,32 @@ API: `GET /api/klucze` (lista), Spring Security: `POST /webauthn/register/option
 
 Historia:
 - 2027-01-01: utworzone na prośbę rodzica („chciałbym się logować do panelu rodzica odciskiem palca”). Zrobione w wersji 1.53.0; testy `[R-116]` (KluczeDostepuTest, e2e klucze.spec.js z wirtualnym czytnikiem Chromium).
+
+### R-117
+
+**Laboratorium kluczy („silnik pod szybką”) i materiał o passkeys / WebAuthn**
+
+- Obszar: Rodzic (panel → Narzędzia, karta „🔐 Logowanie bez hasła”), Materiał (IT)
+- Priorytet: POWINNA
+- Etap: E2
+- Status: zrobione
+- Zależy od: R-116, R-73 (laboratorium tokenów jako wzór)
+
+Logowanie odciskiem palca ma wartość edukacyjną — ma być widać, jak działa, „jak silnik z przezroczystą pokrywą”.
+
+Strona `/admin/klucze-lab.html` (tylko dla rodzica):
+1. **Zasada w 30 sekund:** pieczątka (klucz prywatny w telefonie) i wzór odcisku (klucz publiczny na serwerze); zabawkowe RSA na małych liczbach (n = 33, e = 3, d = 7) z wyzwaniem do wpisania albo wylosowania i „oszustem”, któremu podpis nie wychodzi.
+2. **Co serwer zapisał przy dodaniu klucza:** klucz publiczny COSE rozłożony na pola (kty, alg, crv, x, y), clientDataJSON z rejestracji (type, challenge, origin), atestacja CBOR (fmt, rpIdHash porównany z SHA-256 domeny liczonym na żywo, flagi UP/UV/BE/BS/AT/ED, AAGUID, zgodność klucza z bazą), licznik, kopia w chmurze.
+3. **Logowanie pod szybką** — prawdziwe logowanie kluczem rodzica, krok po kroku: wyzwanie z serwera → podpis na urządzeniu → rozbiór clientDataJSON z kontrolami → rozbiór authenticatorData (kolorowy hex, rpIdHash, flagi, licznik) → dokładne podpisane bajty (authenticatorData ‖ SHA-256(clientDataJSON)) → sprawdzenie podpisu kluczem publicznym w przeglądarce (WebCrypto; DER → r‖s dla ES256, także RS256 i EdDSA) → wysłanie do serwera i jego odpowiedź.
+4. **Tryb atakującego:** podmiana jednego bajtu w danych przeglądarki po podpisie — przeglądarka pokazuje niezgodny podpis i origin, serwer odrzuca (401); nieudana próba nie wylogowuje.
+5. **Fałszywa strona:** skrót SHA-256 domeny oszusta obok skrótu panelu.
+
+API: `GET /api/klucze/{id}` — wszystko, co serwer wie o kluczu (same dane publiczne: klucz COSE, atestacja, clientDataJSON, licznik, flagi kopii) oraz rpId i dozwolone adresy; tylko klucze zalogowanego rodzica.
+
+Materiał: nowy temat `it-webauthn` („Bezpieczeństwo · Passkeys i WebAuthn”) z zestawami `wa-podstawy` (14 pytań: co jest na serwerze, gdzie jest odcisk, wyzwanie, phishing, synchronizacja, zabawkowe RSA) i `wa-srodek` (17 pytań: RP, clientDataJSON, authenticatorData, flagi, podpisywane dane, signCount, COSE, atestacja, klucze odkrywalne, DER, hybrid); wyjaśnienia odsyłają do laboratorium.
+
+Historia:
+- 2027-01-01: utworzone na prośbę rodzica („ten case z logowaniem kluczami należy ubrać w materiał do testu albo opis — odkryj, jak to działa, jak silnik z przezroczystą pokrywą”). Zrobione w wersji 1.54.0; testy `[R-117]` (KluczeDostepuTest, e2e klucze.spec.js).
 
 ## Analizy
 

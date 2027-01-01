@@ -66,7 +66,8 @@ class KluczeDostepuTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.rp.id").value("nauka.example.org"))
             .andExpect(jsonPath("$.user.name").value("rodzic"))
-            .andExpect(jsonPath("$.challenge").isNotEmpty());
+            .andExpect(jsonPath("$.challenge").isNotEmpty())
+            .andExpect(jsonPath("$.pubKeyCredParams[0].alg").value(-7));   // R-117: ES256 najpierw
         assertThat(repo.findByUsername("rodzic")).isNotNull();
 
         mvc.perform(post("/webauthn/authenticate/options").with(csrf()))
@@ -113,6 +114,17 @@ class KluczeDostepuTest {
         mvc.perform(get("/api/klucze").with(user("tata").roles("ADMIN")))
             .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
             .andExpect(jsonPath("$[0].nazwa").value("Telefon taty"));
+
+        // R-117: laboratorium — wszystko, co serwer wie o kluczu; cudzego klucza nie pokaże
+        mvc.perform(get("/api/klucze/" + cid.toBase64UrlString()).with(user("tata").roles("ADMIN")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.rpId").value("nauka.example.org"))
+            .andExpect(jsonPath("$.dozwolonePochodzenia[0]").value("https://nauka.example.org"))
+            .andExpect(jsonPath("$.klucz.kluczPubliczny").value("AQID"))
+            .andExpect(jsonPath("$.klucz.licznik").value(8))
+            .andExpect(jsonPath("$.klucz.atestacja").value("CQ"));
+        mvc.perform(get("/api/klucze/" + cid.toBase64UrlString()).with(user("rodzic").roles("ADMIN")))
+            .andExpect(status().isNotFound());
 
         mvc.perform(delete("/webauthn/register/" + cid.toBase64UrlString()).with(csrf()).with(user("tata").roles("ADMIN")))
             .andExpect(status().isNoContent());
