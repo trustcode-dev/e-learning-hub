@@ -396,6 +396,7 @@ dialog#pinDlg::backdrop{background:rgba(10,20,40,.45)}
           <li><code>[ustaw]</code> — uczeń ustawia wskazówki na zegarze, np. <code>[ustaw] Ustaw na zegarze: wpół do piątej. = 4:30 / 16:30</code>; <code>[ustaw 8:20]</code> — zegar startuje od 8:20 (np. „Ustaw godzinę za 2 h 30 min”)</li>
           <li><code>[kolor #e53935]</code> — kolorowy prostokąt</li>
           <li><code>[słuchaj Tom has got a red bike.]</code> — rozumienie ze słuchu: lektor czyta tekst, uczeń go nie widzi, dopóki nie odpowie</li>
+          <li><code>[dyktuj rzeka] Napisz słowo, które słyszysz. = rzeka</code> — dyktando: polski lektor czyta, uczeń zawsze wpisuje</li>
           <li>odpowiedź-obrazek: <code>= [ang 1f34e] | [ang 1f34c], [ang 1f355]</code> (obrazki z <code>ang/</code>) albo <code>[flaga pl]</code></li>
           <li><code>[mapa 🏫 · 🌳/· 🏠 ·/⛪ · 🏪]</code> — plan 3×3 z kierunkami świata</li>
         </ul>
@@ -514,7 +515,7 @@ function renderGoals() {
         <div class="row">${g.status !== "aktywny" ? `<button data-st="aktywny" data-id="${g.id}">Ustaw jako bieżący</button>` : ""}
           ${g.status === "aktywny" ? `<button data-st="osiągnięty" data-id="${g.id}">Oznacz jako osiągnięty</button><button class="warn" data-st="zakończony" data-id="${g.id}">Zakończ</button>` : ""}</div>
         <details class="szcz" data-szcz="${g.id}" ${szczOtwarte.has(g.id) || words.length ? "open" : ""}><summary>Szczegóły: wskaźniki, zestawy, odpowiadanie</summary>
-          <div class="soft">Zestawy: ${g.setIds.map(id => hl(setName(id))).join(", ")} · powtórki: ${g.need} · opanowane od ${"★".repeat(g.masteredLevel || 3)}${optSummary(g.options)}${g.areaId === "angielski" ? " · wymowa: " + (g.sayTries ? "wymagana (maks. " + g.sayTries + " prób)" : "nie wymagana") : ""}</div>
+          <div class="soft">Zestawy: ${g.setIds.map(id => hl(setName(id))).join(", ")} · powtórki: ${g.need} · opanowane od ${"★".repeat(g.masteredLevel || 3)}${optSummary(g.options && opcjeObszaru(g))}${g.areaId === "angielski" ? " · wymowa: " + (g.sayTries ? "wymagana (maks. " + g.sayTries + " prób)" : "nie wymagana") : ""}</div>
           <div class="soft">Poznane w trybie nauki: <b>${v.learned || 0} z ${v.poolSize}</b> · test ${g.learnFirst === false ? "dostępny od razu (bez wymogu nauki)" : v.testUnlocked ? "odblokowany 🔓" : "zablokowany 🔒 (najpierw cały materiał w nauce)"}</div>
           <table><tr><th>Wskaźnik</th><th>Teraz</th><th>Cel</th><th></th></tr>${v.metrics.map(m =>
             `<tr><td>${esc(m.label)}</td><td>${m.value == null ? "—" : m.value + m.unit}</td><td>${m.id === "bledy" ? "≤ " : "≥ "}${m.target}${m.unit}</td><td>${m.met ? "✅" : ""}</td></tr>`).join("")}</table>
@@ -582,11 +583,16 @@ $("goalList").onchange = async e => {
   catch (err) { toast(err.message, true); }
 };
 /** R-83: zmiana pozostałych ustawień istniejącego celu — bez zmiany materiału i bez utraty postępu. */
+/** R-116: w polskim liczy się każda litera — ustawienia porównania pokazujemy tak, jak naprawdę działają. */
+function opcjeObszaru(g) {
+  const o = g.options || {};
+  return g.areaId === "polski" ? { ...o, ignoreCase: false, acceptNoPolish: false, allowTypo: false } : o;
+}
 function ustawieniaHtml(g) {
-  const o = g.options || {}, t = g.targets || {}, id = g.id;
+  const o = opcjeObszaru(g), t = g.targets || {}, id = g.id, polski = g.areaId === "polski";
   const sel = (pole, v, opcje) => `<select name="${pole}">${opcje.map(([k, n]) => `<option value="${k}" ${k === v ? "selected" : ""}>${n}</option>`).join("")}</select>`;
   const num = (pole, v, min, max, opis) => `<label class="ust-l">${opis} <input type="number" name="${pole}" min="${min}" max="${max}" value="${v == null ? "" : v}"></label>`;
-  const chk = (pole, v, opis) => `<label class="chk"><input type="checkbox" name="${pole}" ${v ? "checked" : ""}>${opis}</label>`;
+  const chk = (pole, v, opis, off = false) => `<label class="chk"><input type="checkbox" name="${pole}" ${v ? "checked" : ""} ${off ? "disabled" : ""}>${opis}</label>`;
   return `<details class="ust" data-ust="${id}"><summary>⚙️ Zmień ustawienia celu</summary>
     <form data-ust-form="${id}" class="ust-f" novalidate>
       <label class="ust-l">Nazwa <input name="name" value="${esc(g.name)}" maxlength="120"></label>
@@ -599,10 +605,11 @@ function ustawieniaHtml(g) {
       <label class="ust-l">Kolejność ${sel("testOrder", o.testOrder, [["losowo", "losowo"], ["kolejno", "po kolei"]])}</label>
       ${chk("learnFirst", g.learnFirst !== false, "Test dopiero po poznaniu całego materiału w nauce")}
       <h5>Sprawdzanie wpisanej odpowiedzi</h5>
-      ${chk("ignoreCase", o.ignoreCase !== false, "Wielkie i małe litery bez znaczenia")}
+      ${chk("ignoreCase", o.ignoreCase !== false, "Wielkie i małe litery bez znaczenia", polski)}
       ${chk("ignorePunct", o.ignorePunct !== false, "Kropka i znak na końcu bez znaczenia")}
-      ${chk("acceptNoPolish", o.acceptNoPolish !== false, "Można bez polskich liter (a zamiast ą)")}
-      ${chk("allowTypo", !!o.allowTypo, "Jedna literówka dozwolona")}
+      ${chk("acceptNoPolish", o.acceptNoPolish !== false, "Można bez polskich liter (a zamiast ą)", polski)}
+      ${chk("allowTypo", !!o.allowTypo, "Jedna literówka dozwolona", polski)}
+      ${polski ? `<p class="soft">W polskim zawsze liczy się każda litera — to ćwiczenie pisowni.</p>` : ""}
       ${chk("sounds", o.sounds !== false, "Dźwięki przy dobrej i złej odpowiedzi")}
       <h5>Kiedy cel jest osiągnięty (puste = bez wymogu)</h5>
       ${num("masteredPct", t.masteredPct, 0, 100, "% opanowanych pytań")}
@@ -819,7 +826,8 @@ function prettyQ(q) {
     .replace(/\[matryca [^\]]*\]\s*/g, "🧩 ")
     .replace(/\[ciag [^\]]*\]\s*/g, "🧩 ")
     .replace(/\[figura ([A-Za-z0-9]+)\]/g, "🔷 $1")
-    .replace(/\[słuchaj ([^\]]*)\]\s*/g, (_, t) => `🎧 <i>${t.length > 70 ? t.slice(0, 70) + "…" : t}</i> `);
+    .replace(/\[słuchaj ([^\]]*)\]\s*/g, (_, t) => `🎧 <i>${t.length > 70 ? t.slice(0, 70) + "…" : t}</i> `)
+    .replace(/\[dyktuj ([^\]]*)\]\s*/g, (_, t) => `✍️ <i>${t}</i> `);
 }
 function tip(e, html) {
   const t = $("tip"); if (!html) { t.classList.add("hide"); return; }

@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "1.53.0",
+      "date": "2027-01-01",
+      "title": "Polski: dyktando i ścisła pisownia",
+      "changes": [
+        "Dyktando: polski lektor czyta słowo lub zdanie, uczeń je wpisuje (znacznik [dyktuj rzeka])",
+        "W polskim liczy się każda litera: „warszawie” zamiast „Warszawie” albo „zolw” zamiast „żółw” to błąd",
+        "Panel rodzica: w celach z polskiego te ustawienia są zablokowane i opisane"
+      ]
+    },
+    {
       "version": "1.52.0",
       "date": "2026-12-31",
       "title": "Podgląd zmian: było / jest",

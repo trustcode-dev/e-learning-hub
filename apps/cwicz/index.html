@@ -155,7 +155,7 @@ button.zglos{background:none;box-shadow:none;color:var(--soft);font-size:15px;fo
       <div class="skroty hide" id="qSkroty"></div>
       <div class="choices" id="choices"></div>
       <form id="typeForm" class="row hide" autocomplete="off">
-        <input id="typeIn" aria-label="Twoja odpowiedź" autocapitalize="off" spellcheck="false">
+        <input id="typeIn" aria-label="Twoja odpowiedź" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false">
         <button class="go" style="width:auto;flex:0 0 auto">OK</button>
       </form>
       <!-- R-67: uczeń ustawia wskazówki (przeciąganie albo przyciski) -->
@@ -367,13 +367,14 @@ $("clockOk").onclick = () => { if (CL && !CL.locked) answer(fmt12(CL.t)); };
 /** Godzina z odpowiedzi jako mała tarcza (podpowiedź po błędzie, „Poznaj”). */
 const ansClock = (it, small = true) => { const t = clockAt(it.answers[0]); return t === null ? "" : clockSvg(Math.floor(t / 60), t % 60, small); };
 
-/* ---------- rozumienie ze słuchu (R-46): [słuchaj Tom has a red bike.] ---------- */
-const LISTEN = /\[słuchaj ([^\]]+)\]\s*/;
-const listenText = it => { const m = it.question.match(LISTEN); return m ? m[1].trim() : ""; };
+/* ---------- rozumienie ze słuchu (R-46): [słuchaj Tom has a red bike.]; dyktando (R-11): [dyktuj rzeka] — polski lektor ---------- */
+const LISTEN = /\[(słuchaj|dyktuj) ([^\]]+)\]\s*/;
+const listenText = it => { const m = it.question.match(LISTEN); return m ? m[2].trim() : ""; };
+const isDyktando = it => { const m = it.question.match(LISTEN); return !!m && m[1] === "dyktuj"; };
 let showTranscript = false;   // w „Poznaj” i po odpowiedzi tekst nagrania jest widoczny
-function listenHtml(t, small) {
-  if (small) return `🎧 <i>${t}</i> `;
-  const noTts = !canSpeak();
+function listenHtml(t, small, lang = "en") {
+  if (small) return `${lang === "pl" ? "✍️" : "🎧"} <i>${t}</i> `;
+  const noTts = !canSpeak(lang);
   return `<div class="listen"><button type="button" class="lis" data-rate="0.9">🔊 Posłuchaj</button>`
     + `<button type="button" class="lis slow" data-rate="0.65">🐢 Wolniej</button></div>`
     + `<div class="transcript${showTranscript || noTts ? "" : " hide"}">${t}</div>`
@@ -386,6 +387,7 @@ document.addEventListener("click", e => {
 });
 function playListen(it, rate, btn) {
   const t = listenText(it); if (!t) return;
+  const lang = isDyktando(it) ? "pl" : "en";
   document.querySelectorAll(".lis.playing").forEach(x => x.classList.remove("playing"));
   if (btn) btn.classList.add("playing");
   const box = btn && btn.closest(".listen");
@@ -394,10 +396,10 @@ function playListen(it, rate, btn) {
     if (btn) btn.classList.remove("playing");
     // nie słychać: podpowiedź, co sprawdzić, i tekst nagrania, żeby dało się odpowiedzieć
     if (speakError && box) {
-      box.insertAdjacentHTML("afterend", `<div class="hint lisErr">Nie słychać? Podgłośnij <b>multimedia</b> w telefonie i spróbuj jeszcze raz. Jeśli dalej cisza: Ustawienia → Zamiana tekstu na mowę → pobierz głos angielski. <small>(${esc(speakError)})</small></div>`);
+      box.insertAdjacentHTML("afterend", `<div class="hint lisErr">Nie słychać? Podgłośnij <b>multimedia</b> w telefonie i spróbuj jeszcze raz. Jeśli dalej cisza: Ustawienia → Zamiana tekstu na mowę → pobierz głos ${lang === "pl" ? "polski" : "angielski"}. <small>(${esc(speakError)})</small></div>`);
       box.parentElement.querySelector(".transcript")?.classList.remove("hide");
     }
-  }, rate);
+  }, rate, lang);
 }
 /* ---------- logika (R-52): figury, matryce 3×3, ciągi figur ----------
  * Figura: kształt + liczba + wypełnienie, np. t3e = 3 puste trójkąty; strzałka: aN / aE / aS / aW (+ wypełnienie).
@@ -456,6 +458,7 @@ const kodHtml = it => it && it.kod && it.kod.tekst
 function qHtml(text, small) {
   return esc(text)
     .replace(/\[słuchaj ([^\]]+)\]\s*/g, (_, t) => listenHtml(t.trim(), small))
+    .replace(/\[dyktuj ([^\]]+)\]\s*/g, (_, t) => listenHtml(t.trim(), small, "pl"))
     .replace(/\[matryca ([^\]]+)\]\s*/g, (_, m) => matrixHtml(m, small))
     .replace(/\[ciag ([^\]]+)\]\s*/g, (_, m) => seqHtml(m, small))
     .replace(/\[ustaw(?: (\d{1,2}):(\d{2}))?\]\s*/g, (_, h, m) => h ? clockSvg(+h, +m, small) : small ? "🕘 " : "")
@@ -468,11 +471,17 @@ function qHtml(text, small) {
 }
 
 /* ---------- wymowa: czytanie na głos i mikrofon (R-27) ---------- */
-let voices = [];
+let voices = [], plVoices = [];
 const vScore = v => (/natural/i.test(v.name) ? 100 : 0) + (/online/i.test(v.name) ? 60 : 0) + (/google/i.test(v.name) ? 50 : 0) + (/^en[-_]GB/i.test(v.lang) ? 8 : /^en[-_]US/i.test(v.lang) ? 5 : 0);
-function loadVoices() { try { voices = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)).sort((a, b) => vScore(b) - vScore(a)); } catch (e) { voices = []; } }
+function loadVoices() {
+  try {
+    const all = speechSynthesis.getVoices(), z = re => all.filter(v => re.test(v.lang)).sort((a, b) => vScore(b) - vScore(a));
+    voices = z(/^en/i); plVoices = z(/^pl/i);
+  } catch (e) { voices = []; plVoices = []; }
+}
 try { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; } catch (e) {}
-const canSpeak = () => english && !!window.speechSynthesis;
+/** lang "pl" = dyktando (R-11), w każdym obszarze; angielski lektor tylko w celach z angielskiego. */
+const canSpeak = (lang = "en") => (lang === "pl" || english) && !!window.speechSynthesis;
 /** Ostatni błąd czytania na głos (do podpowiedzi pod przyciskiem „Posłuchaj”); "" = bez błędu. */
 let speakError = "";
 /**
@@ -482,9 +491,10 @@ let speakError = "";
  * - wybrany głos (często sieciowy) bywa niedostępny — wtedy druga próba bez wskazanego głosu, sam język;
  * - gdy po chwili nic nie zaczęło mówić, ta sama druga próba.
  */
-function speak(t, onEnd, rate = 0.9) {
-  if (!canSpeak() || !t) { if (onEnd) onEnd(); return; }
+function speak(t, onEnd, rate = 0.9, lang = "en") {
+  if (!canSpeak(lang) || !t) { if (onEnd) onEnd(); return; }
   speakError = "";
+  const glos = (lang === "pl" ? plVoices : voices)[0];
   const parts = t.split(/(?<=[.!?])\s+/).filter(Boolean);   // dłuższe teksty zdanie po zdaniu (Chrome urywa długie wypowiedzi)
   let finished = false;
   const finish = err => { if (finished) return; finished = true; if (err) speakError = err; if (onEnd) onEnd(); };
@@ -498,7 +508,7 @@ function speak(t, onEnd, rate = 0.9) {
           if (speechSynthesis.resume) speechSynthesis.resume();
           parts.forEach((part, i) => {
             const u = new SpeechSynthesisUtterance(part);
-            if (attempt === 0 && voices[0]) { u.voice = voices[0]; u.lang = voices[0].lang; } else u.lang = "en-GB";
+            if (attempt === 0 && glos) { u.voice = glos; u.lang = glos.lang; } else u.lang = lang === "pl" ? "pl-PL" : "en-GB";
             u.rate = rate;
             u.onstart = () => { started = true; };
             u.onerror = ev => {
@@ -654,6 +664,8 @@ async function init() {
     S.getJSON("api/student").then(r => { if (r.data.named) studentName = r.data.name; }).catch(() => {});
     goal = card.goal.goal; items = its.data; english = card.areaId === "angielski"; skroty = card.areaId === "it";   // R-81: rozwinięcia skrótów w IT
     O = Object.assign({}, DEFOPT, goal.options || {});
+    // R-116: w polskim liczy się każda litera (ó/u, ż/rz, wielka/mała) — niezależnie od ustawień celu; tak samo AnswerCheck na serwerze
+    if (card.areaId === "polski") Object.assign(O, { ignoreCase: false, acceptNoPolish: false, allowTypo: false });
     prog.data.forEach(p => {
       lv[p.setId + "\u0000" + p.itemKey] = { l: p.level, err: "" };
       if (p.learned) learned.add(p.setId + "\u0000" + p.itemKey);
@@ -884,12 +896,12 @@ function next() {
   $("fb").classList.add("hide"); $("nextBtn").classList.add("hide");
   $("quizSay").classList.add("hide"); $("sayFb").classList.add("hide");
   const level = (lv[k(cur)] || { l: 0 }).l;
-  // słuchanie i odpowiedzi-obrazki: zawsze wybór
+  // słuchanie i odpowiedzi-obrazki: zawsze wybór; dyktando (R-11): zawsze wpisywanie
   const listen = !!listenText(cur), pics = isPicOpt(cur.answers[0]);
   // R-56: sposób odpowiadania z celu; pytanie bez błędnych odpowiedzi dostaje je z innych pytań zestawu (bledne)
   const how = G.mode === "test" ? O.answerTest : O.answerLearn;
   const zle = bledne(cur);
-  const useChoice = zle.length > 0 && (listen || pics || how === "wybor"
+  const useChoice = zle.length > 0 && !isDyktando(cur) && (listen || pics || how === "wybor"
     || (how === "mieszane" && (G.mode === "test" ? Math.random() < 0.5 : level < O.typeFromLevel)));
   if (listen) setTimeout(() => playListen(cur, 0.9, $("q").querySelector(".lis")), 250);
   $("clockForm").classList.toggle("hide", !isSetQ(cur));

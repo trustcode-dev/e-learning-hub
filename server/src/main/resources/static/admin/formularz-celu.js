@@ -117,8 +117,8 @@ const Wybor = ({ name, value, opcje, onChange }) => html`
       <label class="chk"><input type="radio" name=${name} value=${v} checked=${value === v} onChange=${() => onChange(v)} />${etykieta}</label>`)}
   </div>`;
 
-const Pole = ({ id, checked, onChange, children }) => html`
-  <label class="chk"><input type="checkbox" id=${id} checked=${checked} onChange=${e => onChange(e.currentTarget.checked)} />${children}</label>`;
+const Pole = ({ id, checked, onChange, children, disabled = false }) => html`
+  <label class="chk"><input type="checkbox" id=${id} checked=${checked} disabled=${disabled} onChange=${e => onChange(e.currentTarget.checked)} />${children}</label>`;
 
 /* ---------- lista zestawów (R-106): grupy, tematy, wyszukiwarka ---------- */
 
@@ -265,6 +265,10 @@ function FormularzCelu({ tree, studentId, api, poZapisie }) {
   const cnt = n ? (all ? n : poolV) : 0;
   const tMax = Math.max(1, cnt || 1), tl = Math.min(s.testLen, tMax), tAll = cnt && tl >= tMax;
   const angielski = s.area === "angielski";
+  // R-116: w polskim liczy się każda litera, niezależnie od ustawień (tak samo „Ćwicz” i serwer)
+  const polski = s.area === "polski";
+  const por = polski ? { ignoreCase: false, acceptNoPolish: false, allowTypo: false }
+    : { ignoreCase: s.ignoreCase, acceptNoPolish: s.acceptNoPolish, allowTypo: s.allowTypo };
   const lvl = s.level, need = s.need, rnd = s.roundSize, tf = s.typeFrom;
   // R-68: dopóki rodzic nie wpisze własnej, nazwa układa się z zaznaczonych zestawów i terminu
   const auto = wgTrudnosci ? nazwaWgTrudnosci(area, tematy, s.tematy, s.dMin, s.dMax, s.due) : nazwaZZaznaczenia(area ? area.topics : [], s.sets, s.due);
@@ -277,7 +281,7 @@ function FormularzCelu({ tree, studentId, api, poZapisie }) {
       poolSize: all ? null : poolV, need, masteredLevel: lvl, learnFirst: s.learnFirst,
       options: { learnOrder: s.learnOrder, roundSize: rnd, testOrder: s.testOrder, testLen: tAll ? NIESKONCZENIE : tl,
         answerLearn: s.answerLearn, typeFromLevel: tf, answerTest: s.answerTest,
-        ignoreCase: s.ignoreCase, ignorePunct: s.ignorePunct, acceptNoPolish: s.acceptNoPolish, allowTypo: s.allowTypo,
+        ...por, ignorePunct: s.ignorePunct,
         sounds: s.sounds },
       sayTries: s.sayOn && angielski ? s.sayTries : 0, targets, dueDate: s.due || null };
     if (wgTrudnosci && !n) return setMsg({ t: "Żadne pytanie nie pasuje — zmień trudność albo tematy", ok: false });
@@ -289,10 +293,10 @@ function FormularzCelu({ tree, studentId, api, poZapisie }) {
 
   const c = { n: cnt, need, lvl };
   const przyklady = [
-    s.ignoreCase ? "„i am” = „I am” ✔" : "„i am” ≠ „I am” ✘",
+    por.ignoreCase ? "„i am” = „I am” ✔" : "„i am” ≠ „I am” ✘",
     s.ignorePunct ? "„I am” = „I am.” ✔" : "„I am” ≠ „I am.” ✘",
-    s.acceptNoPolish ? "„zolw” = „żółw” ✔" : "„zolw” ≠ „żółw” ✘",
-    s.allowTypo ? "„hapy” = „happy” ✔" : "„hapy” ≠ „happy” ✘"];
+    por.acceptNoPolish ? "„zolw” = „żółw” ✔" : "„zolw” ≠ „żółw” ✘",
+    por.allowTypo ? "„hapy” = „happy” ✔" : "„hapy” ≠ „happy” ✘"];
 
   return html`
     <div class="grid">
@@ -393,10 +397,11 @@ function FormularzCelu({ tree, studentId, api, poZapisie }) {
     <//>
     <${Ramka} tytul="🔤 Jak sprawdzać wpisaną odpowiedź" id="gMatchBox" off=${s.answerLearn === "wybor" && s.answerTest === "wybor"}
       jak="zaznaczone = taka różnica nie jest błędem. Gdy odpowiedź jest dobra, ale z literówką albo bez polskich liter, uczeń widzi poprawną pisownię. Gdy rodzic wymaga np. wielkich liter, a uczeń napisze małymi, dostaje błąd i podpowiedź „Zwróć uwagę na wielkie i małe litery”. Zawsze bez znaczenia: dodatkowe odstępy, rodzaj apostrofu, zapis liczb (2 500 = 2500) i godzin (3:15 = 3.15).">
-      <${Pole} id="mCase" checked=${s.ignoreCase} onChange=${v => zmien({ ignoreCase: v })}>Wielkie i małe litery bez znaczenia<//>
+      <${Pole} id="mCase" disabled=${polski} checked=${por.ignoreCase} onChange=${v => zmien({ ignoreCase: v })}>Wielkie i małe litery bez znaczenia<//>
       <${Pole} id="mPunct" checked=${s.ignorePunct} onChange=${v => zmien({ ignorePunct: v })}>Kropka, znak zapytania itp. na końcu bez znaczenia<//>
-      <${Pole} id="mPolish" checked=${s.acceptNoPolish} onChange=${v => zmien({ acceptNoPolish: v })}>Bez polskich liter też dobrze<//>
-      <${Pole} id="mTypo" checked=${s.allowTypo} onChange=${v => zmien({ allowTypo: v })}>Jedna literówka dozwolona (w słowach od 4 liter)<//>
+      <${Pole} id="mPolish" disabled=${polski} checked=${por.acceptNoPolish} onChange=${v => zmien({ acceptNoPolish: v })}>Bez polskich liter też dobrze<//>
+      <${Pole} id="mTypo" disabled=${polski} checked=${por.allowTypo} onChange=${v => zmien({ allowTypo: v })}>Jedna literówka dozwolona (w słowach od 4 liter)<//>
+      ${polski && html`<p class="soft" id="gPolskiInfo">W polskim zawsze liczy się każda litera — to ćwiczenie pisowni.</p>`}
       <div class="now">${przyklady.map((p, i) => html`${i ? html`<br />` : ""}${p}`)}</div>
     <//>
     <${Ramka} tytul="🔔 Dźwięki" id="gSoundBox" off=${!s.sounds}

@@ -24,7 +24,7 @@ Wersja: **0.36** (2026-12-20) · implementacja E1: `apps/angielski/`, `apps/podz
 | [R-08](#r-08) | Nauka | Poprawienie po błędzie | MUSI | E1 | zrobione |
 | [R-09](#r-09) | Nauka | Runda do skutku | MUSI | E1 | zrobione |
 | [R-10](#r-10) | Zadania | Wybór i wpisywanie | MUSI | E1 | zrobione |
-| [R-11](#r-11) | Zadania | Dyktando i układanie zdań | MOŻE | E3 | zatwierdzone |
+| [R-11](#r-11) | Zadania | Dyktando i układanie zdań | MOŻE | E3 | w toku |
 | [R-12](#r-12) | Motywacja | Widoczny postęp | MUSI | E1 | zrobione |
 | [R-13](#r-13) | Motywacja | Przerwa bez utraty postępu | MUSI | E1 | zrobione |
 | [R-14](#r-14) | Motywacja | Podsumowanie rundy | POWINNA | E2 | zrobione |
@@ -129,6 +129,7 @@ Wersja: **0.36** (2026-12-20) · implementacja E1: `apps/angielski/`, `apps/podz
 | [R-113](#r-113) | Rodzic | Eksport wybranej części materiału (obszar, tematy, filtr) z raportem jakości pytań | POWINNA | E2 | zrobione |
 | [R-114](#r-114) | Rodzic | Raport różnic materiału na serwerze względem repozytorium | MOŻE | E2 | do przeglądu |
 | [R-115](#r-115) | Rodzic | Podgląd importu paczki: treść zmian „było / jest” | POWINNA | E2 | zrobione |
+| [R-116](#r-116) | Polski | W polskim liczy się każda litera (ścisłe ocenianie pisowni) | POWINNA | E2 | zrobione |
 
 ## Szczegóły
 
@@ -299,13 +300,14 @@ Historia:
 - Obszar: Zadania
 - Priorytet: MOŻE
 - Etap: E3
-- Status: zatwierdzone
+- Status: w toku
 
 Zadania typu dyktando (słuchasz i wpisujesz) oraz układanie zdania z rozsypanych słów.
 
 Historia:
 - 2026-12-05: utworzone
 - 2026-12-05: zatwierdzone (v0.2)
+- 2027-01-01: dyktando zrobione w wersji 1.53.0: znacznik `[dyktuj tekst]`, polski lektor, zawsze wpisywanie; testy `[R-11]`. Układanie zdań jeszcze nie.
 
 ### R-12
 
@@ -2096,6 +2098,21 @@ Raport zawiera najwyżej 200 treści każdego rodzaju (pełny import ma tysiące
 
 Historia:
 - 2026-12-31: utworzone na prośbę rodzica („słabo widać, jak to zostało poprawione”). Zrobione w wersji 1.52.0; testy `[R-115]` (PaczkaTest, e2e paczki.spec.js).
+
+### R-116
+
+**W polskim liczy się każda litera (ścisłe ocenianie pisowni)**
+
+- Obszar: Polski, Rodzic (formularz celu)
+- Priorytet: POWINNA
+- Etap: E2
+- Status: zrobione
+- Zależy od: R-56, R-11
+
+Domyślne zasady porównania (R-56) zaliczały w ortografii błędy: „warszawie” jako „Warszawie”, „zolw” jako „żółw” — także przy wyborze z listy. W celach z obszaru `polski` wielkość liter, polskie litery i literówki zawsze się liczą, niezależnie od ustawień celu (także już istniejącego). Kropka i znak na końcu dalej według ustawienia rodzica. Ta sama zasada w „Ćwicz” i na serwerze (`AnswerCheck`); panel pokazuje te ustawienia jako wyłączone i zablokowane.
+
+Historia:
+- 2027-01-01: utworzone po przeglądzie pytań z polskiego, zatwierdzone przez rodzica. Zrobione w wersji 1.53.0; testy `[R-116]`.
 
 ## Analizy
 

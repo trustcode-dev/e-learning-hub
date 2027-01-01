@@ -94,6 +94,31 @@ class LearnApiTest {
     }
 
     @Test
+    @DisplayName("[R-116][R-56] w obszarze polskim liczy się każda litera, niezależnie od ustawień celu; kropka według ustawienia")
+    void polishSpellingIsStrict() {
+        AnswerCheck pl = new AnswerCheck(new GoalService.Options(null, null, null, null, null, null, null, true, true, true, true, null), "polski");
+        assertThat(pl.isRight("Mieszkam w ___.", List.of("Warszawie"), "warszawie")).isFalse();
+        assertThat(pl.isRight("Żółw?", List.of("żółw"), "zolw")).isFalse();
+        assertThat(pl.isRight("Nie?", List.of("nie wiem"), "niewiem")).isFalse();
+        assertThat(pl.isRight("Żółw?", List.of("żółw"), " żółw ")).isTrue();
+        assertThat(pl.isRight("Zdanie?", List.of("Ala ma kota."), "Ala ma kota")).isTrue();
+        assertThat(pl.almost(List.of("żółw"), "zolw")).contains("polskie litery");
+        assertThat(new AnswerCheck(GoalService.Options.DEFAULT, "angielski").isRight("Kot?", List.of("Cat"), "cat")).isTrue();
+    }
+
+    @Test
+    @DisplayName("[R-11] dyktando przez API: zawsze wpisywanie, także gdy cel ma „wybór z listy”")
+    void dictationIsTyped() throws Exception {
+        long g = zestawICel("api-dyktando", "[dyktuj rzeka] Napisz słowo. = rzeka\\n[dyktuj góra] Napisz słowo. = góra",
+            "\"learnOrder\":\"kolejno\",\"answerLearn\":\"wybor\",\"roundSize\":2");
+        ok(uczen(post("/api/nauka/" + g + "/start")));
+        ok(uczen(post("/api/nauka/" + g + "/dalej")));
+        JsonNode e = ok(uczen(post("/api/nauka/" + g + "/dalej")));
+        assertThat(e.path("etap").asText()).isEqualTo("pytanie");
+        assertThat(e.path("pytanie").path("sposob").asText()).isEqualTo("wpisz");
+    }
+
+    @Test
     @DisplayName("[R-71][R-39][R-55] runda przez API: Poznaj, odpowiedź, błąd i poprawka, koniec rundy; potem test z wynikiem")
     void roundAndTestThroughApi() throws Exception {
         long g = zestawICel("api-runda", "jeden = one\\ndwa = two",

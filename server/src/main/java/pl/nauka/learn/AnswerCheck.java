@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
  * Sprawdzanie odpowiedzi jak w aplikacji „Ćwicz” (R-56, R-67), żeby API i przeglądarka oceniały tak samo.
  * Zawsze: odstępy i apostrofy, liczby 2 500 = 2500, 1,5 = 1.5, godziny 03:15 = 3.15 = 3:15.
  * Z ustawień celu: wielkość liter, znaki na końcu, odpowiedź bez polskich liter, jedna literówka.
+ * W obszarze „polski” liczy się każda litera (R-116): wielkość liter, polskie litery i literówki bez względu na ustawienia celu.
  * Pytanie „ustaw zegar” ([ustaw]) porównuje godzinę na tarczy 12-godzinnej (16:20 = 4:20).
  */
 public final class AnswerCheck {
@@ -27,13 +28,23 @@ public final class AnswerCheck {
     /** Pytanie, w którym uczeń ustawia wskazówki zegara (R-67). */
     public static final Pattern SET_CLOCK = Pattern.compile("\\[ustaw(?: (\\d{1,2}):(\\d{2}))?\\]");
 
+    /** Dyktando (R-11): polski lektor czyta, uczeń zawsze wpisuje. */
+    public static final String DICTATION = "[dyktuj ";
+    /** Obszar, w którym ćwiczy się pisownię (R-116). */
+    static final String SPELLING_AREA = "polski";
+
     private final boolean ignoreCase, ignorePunct, acceptNoPolish, allowTypo;
 
     public AnswerCheck(GoalService.Options o) {
-        this.ignoreCase = !Boolean.FALSE.equals(o.ignoreCase());
+        this(o, null);
+    }
+
+    public AnswerCheck(GoalService.Options o, String areaId) {
+        boolean spelling = SPELLING_AREA.equals(areaId);
+        this.ignoreCase = !spelling && !Boolean.FALSE.equals(o.ignoreCase());
         this.ignorePunct = !Boolean.FALSE.equals(o.ignorePunct());
-        this.acceptNoPolish = !Boolean.FALSE.equals(o.acceptNoPolish());
-        this.allowTypo = Boolean.TRUE.equals(o.allowTypo());
+        this.acceptNoPolish = !spelling && !Boolean.FALSE.equals(o.acceptNoPolish());
+        this.allowTypo = !spelling && Boolean.TRUE.equals(o.allowTypo());
     }
 
     public static boolean isSetClock(String question) {

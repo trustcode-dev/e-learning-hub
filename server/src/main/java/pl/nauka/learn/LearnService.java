@@ -118,7 +118,7 @@ public class LearnService {
                 level.put(p.setId() + SEP + p.itemKey(), p.level());
                 if (p.learned()) learned.add(p.setId() + SEP + p.itemKey());
             }
-            this.check = new AnswerCheck(o);
+            this.check = new AnswerCheck(o, goal.areaId());
             this.need = Math.max(1, goal.need());
         }
 
@@ -483,7 +483,7 @@ public class LearnService {
     /* ---------- wspólne ---------- */
 
     /**
-     * Sposób odpowiadania jak w przeglądarce (R-56, R-67): zegar dla [ustaw]; wybór dla słuchania, odpowiedzi-obrazków
+     * Sposób odpowiadania jak w przeglądarce (R-56, R-67): zegar dla [ustaw]; wpisywanie dla dyktanda [dyktuj …] (R-11); wybór dla słuchania, odpowiedzi-obrazków
      * i „wybór”; „mieszane” — w nauce wybór poniżej typeFromLevel gwiazdek, w teście losowo. Pytanie bez błędnych odpowiedzi
      * (słówka, pytania odwrotne) dostaje je z innych pytań zestawu — bledne().
      */
@@ -491,6 +491,7 @@ public class LearnService {
         String how = test ? c.o.answerTest() : c.o.answerLearn();
         String way;
         if (AnswerCheck.isSetClock(it.question())) way = "zegar";
+        else if (it.question().contains(AnswerCheck.DICTATION)) way = "wpisz";
         else {
             boolean listen = it.question().contains("[słuchaj"), pics = PIC_OPTION.matcher(it.answers().get(0).trim()).matches();
             int level = c.level.getOrDefault(k(it), 0);
