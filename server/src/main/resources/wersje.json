@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "1.56.1",
+      "date": "2027-01-01",
+      "title": "Fiszki jak prawdziwe",
+      "changes": [
+        "Karta wygląda jak papierowa fiszka i odwraca się jak prawdziwa",
+        "Przesuń odwróconą kartę palcem: w prawo — wiedziałem, w lewo — nie wiedziałem",
+        "Stos kart pokazuje, ile jeszcze zostało"
+      ]
+    },
+    {
       "version": "1.56.0",
       "date": "2027-01-01",
       "title": "Fiszki",
