@@ -75,19 +75,26 @@ public class GoalService {
      * testOrder: losowo / kolejno; testLen: pytań w teście (≥ liczby pytań celu = wszystkie);
      * answerLearn: mieszane (wybór, od typeFromLevel gwiazdek wpisywanie) / wybor / wpisywanie; answerTest: mieszane / wybor / wpisywanie;
      * porównanie wpisanej odpowiedzi: ignoreCase, ignorePunct (znaki na końcu), acceptNoPolish (bez polskich liter), allowTypo (jedna literówka);
-     * sounds: efekty dźwiękowe przy dobrej i złej odpowiedzi (R-69, domyślnie włączone).
+     * sounds: efekty dźwiękowe przy dobrej i złej odpowiedzi (R-69, domyślnie włączone);
+     * multiChoice: pytania wielokrotnego wyboru w puli celu (R-118, domyślnie tak; false = pomijane).
      */
     public record Options(String learnOrder, Integer roundSize, String testOrder, Integer testLen, String answerLearn, Integer typeFromLevel,
                           String answerTest, Boolean ignoreCase, Boolean ignorePunct, Boolean acceptNoPolish, Boolean allowTypo,
-                          Boolean sounds) {
-        public static final Options DEFAULT = new Options("mieszane", 8, "losowo", 10, "mieszane", 2, "mieszane", true, true, true, false, true);
+                          Boolean sounds, Boolean multiChoice) {
+        public static final Options DEFAULT = new Options("mieszane", 8, "losowo", 10, "mieszane", 2, "mieszane", true, true, true, false, true, true);
+
+        public Options(String learnOrder, Integer roundSize, String testOrder, Integer testLen, String answerLearn, Integer typeFromLevel,
+                       String answerTest, Boolean ignoreCase, Boolean ignorePunct, Boolean acceptNoPolish, Boolean allowTypo, Boolean sounds) {
+            this(learnOrder, roundSize, testOrder, testLen, answerLearn, typeFromLevel, answerTest, ignoreCase, ignorePunct, acceptNoPolish,
+                allowTypo, sounds, null);
+        }
 
         Options withDefaults() {
             Options d = DEFAULT;
             return new Options(or(learnOrder, d.learnOrder), or(roundSize, d.roundSize), or(testOrder, d.testOrder), or(testLen, d.testLen),
                 or(answerLearn, d.answerLearn), or(typeFromLevel, d.typeFromLevel), or(answerTest, d.answerTest), or(ignoreCase, d.ignoreCase),
                 or(ignorePunct, d.ignorePunct), or(acceptNoPolish, d.acceptNoPolish), or(allowTypo, d.allowTypo),
-                or(sounds, d.sounds));
+                or(sounds, d.sounds), or(multiChoice, d.multiChoice));
         }
 
         private static <T> T or(T v, T d) {
@@ -225,7 +232,7 @@ public class GoalService {
             or(p.testOrder(), o.testOrder()), or(p.testLen(), o.testLen()), or(p.answerLearn(), o.answerLearn()),
             or(p.typeFromLevel(), o.typeFromLevel()), or(p.answerTest(), o.answerTest()), or(p.ignoreCase(), o.ignoreCase()),
             or(p.ignorePunct(), o.ignorePunct()), or(p.acceptNoPolish(), o.acceptNoPolish()), or(p.allowTypo(), o.allowTypo()),
-            or(p.sounds(), o.sounds()));
+            or(p.sounds(), o.sounds()), or(p.multiChoice(), o.multiChoice()));
         int need = or(in.need(), g.need());
         String due = in.dueDate() == null ? g.dueDate() : in.dueDate().isBlank() ? null : in.dueDate();
         jdbc.update("UPDATE goal SET name = ?, need = ?, due_date = ?, learn_first = ?, targets = ?, options = ? WHERE id = ?",
@@ -247,7 +254,7 @@ public class GoalService {
         Options o = g.options() == null ? Options.DEFAULT : g.options();
         Options n = new Options(o.learnOrder(), o.roundSize(), o.testOrder(), o.testLen(),
             answerLearn == null ? o.answerLearn() : answerLearn, o.typeFromLevel(),
-            answerTest == null ? o.answerTest() : answerTest, o.ignoreCase(), o.ignorePunct(), o.acceptNoPolish(), o.allowTypo(), o.sounds());
+            answerTest == null ? o.answerTest() : answerTest, o.ignoreCase(), o.ignorePunct(), o.acceptNoPolish(), o.allowTypo(), o.sounds(), o.multiChoice());
         jdbc.update("UPDATE goal SET options = ? WHERE id = ?", write(n), g.id());
     }
 
@@ -422,7 +429,8 @@ public class GoalService {
     }
 
     private List<PoolItem> portionItems(Goal g) {
-        List<String> keys = pathState(g).portion();
+        java.util.Set<String> pomin = bezWielokrotnych(g);
+        List<String> keys = pathState(g).portion().stream().filter(x -> !pomin.contains(x)).toList();
         Map<String, PoolItem> byKey = new HashMap<>();
         for (String setId : g.setIds())
             for (MaterialService.ItemDto i : material.items(List.of(setId)))
@@ -457,9 +465,19 @@ public class GoalService {
      * Pula pytań celu: wszystkie z zestawów albo stałe losowe N (ziarno = id celu). Klucz: set_id + \0 + item_key.
      * Cel wg trudności (R-70) ma pulę ustaloną przy tworzeniu; losowe N zachowuje w niej kolejność od najłatwiejszych.
      */
+    /** R-118: klucze pytań wielokrotnego wyboru w zestawach celu, gdy cel je wyłącza (inaczej pusty zbiór). */
+    private java.util.Set<String> bezWielokrotnych(Goal g) {
+        if (g.options() == null || !Boolean.FALSE.equals(g.options().multiChoice())) return java.util.Set.of();
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (String setId : g.setIds())
+            for (MaterialService.ItemDto i : material.items(List.of(setId))) if (i.multi()) out.add(setId + "\u0000" + i.key());
+        return out;
+    }
+
     public List<String> pool(Goal g) {
+        java.util.Set<String> pomin = bezWielokrotnych(g);
         if (g.poolKeys() != null) {
-            List<String> keys = g.poolKeys();
+            List<String> keys = pomin.isEmpty() ? g.poolKeys() : g.poolKeys().stream().filter(x -> !pomin.contains(x)).toList();
             if (g.poolSize() == null || g.poolSize() <= 0 || g.poolSize() >= keys.size()) return keys;
             List<String> los = new ArrayList<>(keys);
             Collections.shuffle(los, new Random(g.id()));
@@ -468,7 +486,8 @@ public class GoalService {
         }
         List<String> keys = new ArrayList<>();
         for (String setId : g.setIds()) {
-            for (MaterialService.ItemDto i : material.items(List.of(setId))) keys.add(setId + "\u0000" + i.key());
+            for (MaterialService.ItemDto i : material.items(List.of(setId)))
+                if (!pomin.contains(setId + "\u0000" + i.key())) keys.add(setId + "\u0000" + i.key());
         }
         if (g.poolSize() != null && g.poolSize() > 0 && g.poolSize() < keys.size()) {
             Collections.shuffle(keys, new Random(g.id()));

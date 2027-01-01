@@ -281,4 +281,15 @@ class LearnApiTest {
         assertThat(e.path("wynik").path("dobrze").asBoolean()).isTrue();
         assertThat(LearnService.wielokrotnaDobra(List.of("2", "4", "8"), "2 | 4 | 8 | 3")).isFalse();   // nadmiarowa zła
     }
+
+    @Test
+    @DisplayName("[R-118] cel z wyłączonym wielokrotnym wyborem: takie pytania poza pulą, zmiana ustawienia działa od razu")
+    void celBezWielokrotnego() throws Exception {
+        long g = zestawICel("api-bez-wiele", "jeden = one\\nSsaki? = pies & kot | ryba, ptak", "\"multiChoice\":false");
+        JsonNode pula = ok(get("/api/goals/" + g + "/items"));
+        assertThat(pula).hasSize(1);
+        assertThat(pula.get(0).path("question").asText()).isEqualTo("jeden");
+        ok(admin(put("/api/goals/" + g + "/ustawienia"), "{\"options\":{\"multiChoice\":true}}"));
+        assertThat(ok(get("/api/goals/" + g + "/items"))).hasSize(2);
+    }
 }

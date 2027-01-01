@@ -2173,11 +2173,12 @@ Pytanie może mieć kilka dobrych odpowiedzi naraz; uczeń zaznacza **wszystkie*
 - kontrole (import paczki, CI, edytor): co najmniej 2 dobre i 1 błędna, razem najwyżej 8 opcji, bez powtórzeń, bez `odwrotne`,
 - baza: kolumna `item.multi` (migracja V10); API nauki: `sposob: "wiele"` i `ile`, odpowiedź `{"odpowiedz": "pies | kot"}` (kolejność i wielkość liter bez znaczenia),
 - przykład w materiale: 3 pytania w „WebAuthn od środka” (pola clientDataJSON, flagi synchronizacji, co zapisuje serwer).
+- **przełącznik w celu** „☑️ Wielokrotny wybór” (opcja `multiChoice`, domyślnie włączona): wyłączony pomija takie pytania w puli celu (także przy doborze po trudności i w ścieżce nauki) — np. gdy dla młodszego ucznia to jeszcze za trudne; zmiana w ustawieniach celu działa od razu.
 
 Apka na Androida (repo `android-training-app`) czyta kolumnę `multi` dopiero po aktualizacji; do tego czasu pokaże takie pytanie jak zwykły wybór z pierwszą dobrą odpowiedzią.
 
 Historia:
-- 2027-01-01: utworzone na prośbę rodzica („czy możemy wprowadzić w testach testy wielokrotnego wyboru?”); decyzje: zaznacz wszystkie, wszystko albo nic, z liczbą dobrych. Zrobione w wersji 1.55.0; testy `[R-118]` (SetParserTest, MaterialKanonTest, LearnApiTest, e2e wielokrotny.spec.js).
+- 2027-01-01: utworzone na prośbę rodzica („czy możemy wprowadzić w testach testy wielokrotnego wyboru?”); decyzje: zaznacz wszystkie, wszystko albo nic, z liczbą dobrych; na pytanie „wielokrotny wybór będzie opcją?” dodany przełącznik w celu. Zrobione w wersji 1.55.0; testy `[R-118]` (SetParserTest, MaterialKanonTest, LearnApiTest, e2e wielokrotny.spec.js).
 
 ### R-119
 
