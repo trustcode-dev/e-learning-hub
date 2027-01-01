@@ -45,7 +45,7 @@ function Klucze() {
     <h2>🔐 Logowanie bez hasła</h2>
     <p class="soft" style="margin-top:0">Dodaj klucz dostępu, a do panelu zalogujesz się odciskiem palca, twarzą albo PIN-em urządzenia —
       tak jak je odblokowujesz. Odcisk palca zostaje w telefonie; serwer dostaje tylko klucz publiczny, więc nie ma tu czego ukraść.
-      Hasło dalej działa jako zapasowe.</p>
+      Hasło dalej działa jako zapasowe. <a href="/admin/klucze-lab.html" id="kluczLab">🧪 Zobacz, jak to działa w środku</a></p>
     ${!obslugiwane() && html`<p class="msg err" id="kluczBrak">Ta przeglądarka albo ten adres nie obsługuje kluczy. Otwórz panel przez
       HTTPS (np. https://nauka-seb.duckdns.org/admin), a nie przez adres IP w sieci domowej.</p>`}
     ${lista && lista.length > 0 && html`<div class="studs" id="kluczLista">${lista.map(k => html`<div class="stud" data-klucz=${k.id}>

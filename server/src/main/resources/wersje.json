@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "1.54.0",
+      "date": "2027-01-01",
+      "title": "Laboratorium kluczy",
+      "changes": [
+        "🧪 Laboratorium kluczy: logowanie odciskiem palca pod szybką — wyzwanie, dane urządzenia, podpis sprawdzany na Twoich oczach",
+        "Tryb atakującego: podmień bajt po podpisie i zobacz, jak przeglądarka i serwer to wykrywają",
+        "Nowy temat w IT: Passkeys i WebAuthn (31 pytań, od podstaw do bajtów)"
+      ]
+    },
+    {
       "version": "1.53.0",
       "date": "2027-01-01",
       "title": "Logowanie odciskiem palca",

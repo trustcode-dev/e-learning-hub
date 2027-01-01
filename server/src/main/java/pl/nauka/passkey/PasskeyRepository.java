@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -139,5 +140,24 @@ public class PasskeyRepository implements PublicKeyCredentialUserEntityRepositor
                 + "JOIN passkey_user u ON u.id = p.user_id WHERE u.name = ? ORDER BY p.created",
             (rs, n) -> new KluczInfo(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getInt(5) == 1),
             username);
+    }
+
+    /**
+     * R-117: wszystko, co serwer wie o kluczu — do laboratorium kluczy („silnik pod szybką”). Same dane publiczne:
+     * klucz publiczny COSE, atestacja i clientDataJSON z dodania klucza, licznik. Sekretów tu nie ma, bo serwer ich nie zna.
+     */
+    public record Szczegoly(String id, String nazwa, String kluczPubliczny, String atestacja, String clientDataJSON, long licznik,
+                            String transporty, boolean kopiaMozliwa, boolean kopia, boolean weryfikacja, String utworzony, String ostatnio) {}
+
+    public Szczegoly szczegoly(String username, String credentialId) {
+        Base64.Encoder b64 = Base64.getUrlEncoder().withoutPadding();
+        return jdbc.query("SELECT p.* FROM passkey p JOIN passkey_user u ON u.id = p.user_id WHERE u.name = ? AND p.credential_id = ?",
+            (rs, n) -> {
+                byte[] att = rs.getBytes("attestation_object"), cdj = rs.getBytes("client_data_json");
+                return new Szczegoly(rs.getString("credential_id"), rs.getString("label"), b64.encodeToString(rs.getBytes("public_key")),
+                    att == null ? null : b64.encodeToString(att), cdj == null ? null : b64.encodeToString(cdj),
+                    rs.getLong("signature_count"), rs.getString("transports"), rs.getInt("backup_eligible") == 1,
+                    rs.getInt("backup_state") == 1, rs.getInt("uv_initialized") == 1, rs.getString("created"), rs.getString("last_used"));
+            }, username, credentialId).stream().findFirst().orElse(null);
     }
 }

@@ -1,0 +1,247 @@
+{
+  "format": 1,
+  "id": "wa-srodek",
+  "temat": "it-webauthn",
+  "nazwa": "2 · WebAuthn od środka",
+  "kolejnosc": 54,
+  "pytania": [
+    {
+      "id": "it-wa-srodek-01",
+      "tresc": "Jak w WebAuthn nazywa się serwis (strona), do którego należy passkey?",
+      "odpowiedzi": [
+        "Relying Party (RP)"
+      ],
+      "bledne": [
+        "Identity Provider (IdP)",
+        "Certificate Authority (CA)",
+        "Authorization Server (AS)"
+      ],
+      "wyjasnienie": "Relying Party to strona, która „polega” na kluczu użytkownika. Jej identyfikator rpId to domena, np. nauka-seb.duckdns.org.",
+      "trudnosc": 30
+    },
+    {
+      "id": "it-wa-srodek-02",
+      "tresc": "Co zawiera clientDataJSON, który przeglądarka dokleja do podpisu?",
+      "odpowiedzi": [
+        "typ operacji, wyzwanie i origin strony"
+      ],
+      "bledne": [
+        "klucz publiczny i licznik podpisów",
+        "odcisk palca i PIN urządzenia",
+        "certyfikat i numer seryjny telefonu"
+      ],
+      "wyjasnienie": "To przeglądarka, a nie strona, wpisuje origin. Dlatego fałszywa strona nie podszyje się pod prawdziwą — origin w podpisie zdradzi, gdzie naprawdę był użytkownik. Zobacz na żywo: panel → Uczniowie → 🧪 Laboratorium kluczy.",
+      "trudnosc": 34
+    },
+    {
+      "id": "it-wa-srodek-03",
+      "tresc": "Jaki „type” ma clientDataJSON przy logowaniu (a nie przy dodawaniu klucza)?",
+      "odpowiedzi": [
+        "webauthn.get"
+      ],
+      "bledne": [
+        "webauthn.create",
+        "webauthn.login",
+        "public-key"
+      ],
+      "wyjasnienie": "Dodanie klucza to navigator.credentials.create() → webauthn.create. Logowanie to navigator.credentials.get() → webauthn.get. Serwer sprawdza typ, żeby nie pomylić obu operacji.",
+      "trudnosc": 36
+    },
+    {
+      "id": "it-wa-srodek-04",
+      "tresc": "Co jest w pierwszych 32 bajtach authenticatorData?",
+      "odpowiedzi": [
+        "skrót SHA-256 z rpId"
+      ],
+      "bledne": [
+        "losowe wyzwanie serwera",
+        "identyfikator klucza",
+        "klucz publiczny COSE"
+      ],
+      "wyjasnienie": "rpIdHash = SHA-256(\"nauka-seb.duckdns.org\"). Serwer liczy ten skrót ze swojej domeny i porównuje — klucz z innej domeny nie przejdzie. Zobacz na żywo: panel → Uczniowie → 🧪 Laboratorium kluczy.",
+      "trudnosc": 38
+    },
+    {
+      "id": "it-wa-srodek-05",
+      "tresc": "Co oznacza flaga UP w authenticatorData?",
+      "odpowiedzi": [
+        "użytkownik był obecny (dotyk)"
+      ],
+      "bledne": [
+        "użytkownik zweryfikowany (palec)",
+        "klucz ma kopię w chmurze",
+        "dane zawierają klucz publiczny"
+      ],
+      "wyjasnienie": "UP (user present, bit 0) — ktoś fizycznie potwierdził operację. UV (bit 2) mówi więcej: urządzenie sprawdziło też tożsamość palcem, twarzą albo PIN-em.",
+      "trudnosc": 38
+    },
+    {
+      "id": "it-wa-srodek-06",
+      "tresc": "Co oznacza flaga UV w authenticatorData?",
+      "odpowiedzi": [
+        "użytkownik zweryfikowany (palec, PIN)"
+      ],
+      "bledne": [
+        "użytkownik tylko dotknął czytnika",
+        "klucz może być synchronizowany",
+        "licznik podpisów jest zerowy"
+      ],
+      "wyjasnienie": "UV (user verified, bit 2) — urządzenie potwierdziło, że to właściciel. Passkey z UV zastępuje oba składniki: „coś masz” (telefon) i „coś wiesz/jesteś” (PIN, palec).",
+      "trudnosc": 40
+    },
+    {
+      "id": "it-wa-srodek-07",
+      "tresc": "Co mówią flagi BE i BS w authenticatorData?",
+      "odpowiedzi": [
+        "że klucz może mieć / ma kopię"
+      ],
+      "bledne": [
+        "że klucz jest zablokowany",
+        "że klucz siedzi w układzie TPM",
+        "że podpis złożono dwa razy"
+      ],
+      "wyjasnienie": "BE (backup eligible, bit 3) — klucz da się synchronizować; BS (backup state, bit 4) — właśnie ma kopię, np. w Menedżerze haseł Google. Panel pokazuje wtedy ☁️.",
+      "trudnosc": 42
+    },
+    {
+      "id": "it-wa-srodek-08",
+      "tresc": "Co dokładnie podpisuje urządzenie przy logowaniu?",
+      "odpowiedzi": [
+        "authenticatorData ‖ SHA-256(clientDataJSON)"
+      ],
+      "bledne": [
+        "tylko samo wyzwanie od serwera",
+        "cały clientDataJSON i login",
+        "klucz publiczny razem z rpId"
+      ],
+      "wyjasnienie": "Podpis obejmuje oba kawałki: dane urządzenia (rpIdHash, flagi, licznik) i skrót danych przeglądarki (wyzwanie, origin). Zmiana jednego bajtu w którymkolwiek psuje podpis. Zobacz na żywo: panel → Uczniowie → 🧪 Laboratorium kluczy.",
+      "trudnosc": 44
+    },
+    {
+      "id": "it-wa-srodek-09",
+      "tresc": "Po co w authenticatorData jest licznik podpisów (signCount)?",
+      "odpowiedzi": [
+        "żeby wykryć sklonowany klucz"
+      ],
+      "bledne": [
+        "żeby ograniczyć liczbę logowań",
+        "żeby zmierzyć czas logowania",
+        "żeby numerować wersje klucza"
+      ],
+      "wyjasnienie": "Każde użycie podbija licznik. Jeśli przyjdzie mniejszy niż zapisany, ktoś mógł skopiować klucz. Klucze synchronizowane zwykle wysyłają 0 — wtedy licznik nic nie mówi.",
+      "trudnosc": 42
+    },
+    {
+      "id": "it-wa-srodek-10",
+      "tresc": "W jakim formacie WebAuthn przekazuje klucz publiczny?",
+      "odpowiedzi": [
+        "COSE (zakodowany w CBOR)"
+      ],
+      "bledne": [
+        "PEM (tekst Base64)",
+        "JWK (obiekt JSON)",
+        "PKCS#12 (plik .p12)"
+      ],
+      "wyjasnienie": "COSE to „JOSE w CBOR”: mapa z liczbami zamiast nazw, np. 1 (kty) = 2 (EC2), 3 (alg) = −7 (ES256), −1 (crv) = 1 (P-256), −2 i −3 to współrzędne x i y.",
+      "trudnosc": 44
+    },
+    {
+      "id": "it-wa-srodek-11",
+      "tresc": "Klucz COSE ma alg = −7. Jaki to algorytm?",
+      "odpowiedzi": [
+        "ES256 (ECDSA P-256, SHA-256)"
+      ],
+      "bledne": [
+        "RS256 (RSA PKCS#1, SHA-256)",
+        "EdDSA (Ed25519, SHA-512)",
+        "HS256 (HMAC, SHA-256)"
+      ],
+      "wyjasnienie": "−7 to ES256 — najczęstszy w passkeyach. RS256 ma −257, EdDSA −8. HMAC nie ma sensu w WebAuthn, bo serwer nie może znać sekretu.",
+      "trudnosc": 44
+    },
+    {
+      "id": "it-wa-srodek-12",
+      "tresc": "Co serwer może wyczytać z atestacji (attestation) przy dodawaniu klucza?",
+      "odpowiedzi": [
+        "jaki model urządzenia utworzył klucz"
+      ],
+      "bledne": [
+        "kto jest właścicielem konta",
+        "jak wygląda odcisk palca",
+        "ile razy użyto już klucza"
+      ],
+      "wyjasnienie": "Atestacja to podpis producenta urządzenia (z AAGUID modelu). Banki mogą dzięki niej wymagać certyfikowanych kluczy; zwykłe strony, jak nasz panel, zwykle jej nie wymagają (fmt „none”).",
+      "trudnosc": 46
+    },
+    {
+      "id": "it-wa-srodek-13",
+      "tresc": "Czym jest passkey odkrywalny (discoverable credential, resident key)?",
+      "odpowiedzi": [
+        "kluczem, który urządzenie znajdzie bez loginu"
+      ],
+      "bledne": [
+        "kluczem widocznym publicznie w sieci",
+        "kluczem zapisanym tylko na serwerze",
+        "kluczem, który działa bez odblokowania"
+      ],
+      "wyjasnienie": "Urządzenie przechowuje przy kluczu identyfikator konta (user handle), więc strona logowania nie musi pytać o login — wystarczy przycisk „Zaloguj odciskiem palca”.",
+      "trudnosc": 46
+    },
+    {
+      "id": "it-wa-srodek-14",
+      "tresc": "Podpis ECDSA z WebAuthn trzeba przerobić, zanim sprawdzi go WebCrypto. Dlaczego?",
+      "odpowiedzi": [
+        "WebAuthn daje DER, a WebCrypto chce r‖s"
+      ],
+      "bledne": [
+        "WebCrypto nie obsługuje krzywej P-256",
+        "podpis jest dodatkowo zaszyfrowany AES",
+        "trzeba dodać sól do podpisu ECDSA"
+      ],
+      "wyjasnienie": "Urządzenie zwraca podpis w ASN.1 DER (SEQUENCE z dwiema liczbami INTEGER). WebCrypto oczekuje surowych 64 bajtów: r i s po 32 bajty, bez zer wiodących.",
+      "trudnosc": 50
+    },
+    {
+      "id": "it-wa-srodek-15",
+      "tresc": "Oszust stawia stronę nauka-seb-duckdns.org.oszust.pl, identyczną jak panel. Dlaczego Twój passkey mu nie pomoże?",
+      "odpowiedzi": [
+        "przeglądarka nie poda klucza obcej domenie"
+      ],
+      "bledne": [
+        "oszust nie dostanie certyfikatu HTTPS",
+        "serwer zna adres IP oszusta",
+        "passkey wygasa po jednej minucie"
+      ],
+      "wyjasnienie": "rpId oszusta to oszust.pl, a Twój klucz jest przypięty do nauka-seb.duckdns.org. Nawet gdyby coś podpisał, rpIdHash i origin w podpisie by się nie zgadzały.",
+      "trudnosc": 40
+    },
+    {
+      "id": "it-wa-srodek-16",
+      "tresc": "Logujesz się na komputerze, skanując kod QR telefonem (hybrid). Co się dzieje?",
+      "odpowiedzi": [
+        "telefon podpisuje przez Bluetooth obok komputera"
+      ],
+      "bledne": [
+        "komputer kopiuje klucz prywatny z telefonu",
+        "kod QR zawiera klucz prywatny",
+        "telefon wysyła odcisk palca komputerowi"
+      ],
+      "wyjasnienie": "Kod QR zestawia szyfrowane połączenie, a Bluetooth sprawdza, że telefon jest fizycznie blisko. Podpis powstaje w telefonie, klucz prywatny z niego nie wychodzi.",
+      "trudnosc": 48
+    },
+    {
+      "id": "it-wa-srodek-17",
+      "tresc": "Serwer ma zapisany signCount 41, a przy logowaniu przyszło 38. Co to może znaczyć?",
+      "odpowiedzi": [
+        "klucz mógł zostać sklonowany"
+      ],
+      "bledne": [
+        "wszystko w porządku, tak bywa",
+        "użytkownik zmienił PIN telefonu",
+        "klucz jest synchronizowany w chmurze"
+      ],
+      "wyjasnienie": "Licznik prawdziwego klucza tylko rośnie. Mniejsza wartość znaczy, że podpisało coś z kopią starszego stanu klucza. (Klucze synchronizowane wysyłają stale 0 i ta reguła ich nie dotyczy.)",
+      "trudnosc": 48
+    }
+  ]
+}

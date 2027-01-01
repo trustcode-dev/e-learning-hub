@@ -3,7 +3,8 @@
 const fs = require("fs"), path = require("path"), os = require("os"), ts = require("typescript");
 const ROOT = path.resolve(__dirname, "..");
 const STRONY = ["index.html", "apps/cwicz/index.html", "apps/scratch/index.html", "server/src/main/resources/static/admin/index.html",
-  "server/src/main/resources/static/login.html"];
+  "server/src/main/resources/static/login.html",
+  "server/src/main/resources/static/admin/klucze-lab.html"];
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nazwy-"));
 let bledy = 0;
 for (const s of STRONY) {

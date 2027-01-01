@@ -114,6 +114,17 @@ class KluczeDostepuTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
             .andExpect(jsonPath("$[0].nazwa").value("Telefon taty"));
 
+        // R-117: laboratorium — wszystko, co serwer wie o kluczu; cudzego klucza nie pokaże
+        mvc.perform(get("/api/klucze/" + cid.toBase64UrlString()).with(user("tata").roles("ADMIN")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.rpId").value("nauka.example.org"))
+            .andExpect(jsonPath("$.dozwolonePochodzenia[0]").value("https://nauka.example.org"))
+            .andExpect(jsonPath("$.klucz.kluczPubliczny").value("AQID"))
+            .andExpect(jsonPath("$.klucz.licznik").value(8))
+            .andExpect(jsonPath("$.klucz.atestacja").value("CQ"));
+        mvc.perform(get("/api/klucze/" + cid.toBase64UrlString()).with(user("rodzic").roles("ADMIN")))
+            .andExpect(status().isNotFound());
+
         mvc.perform(delete("/webauthn/register/" + cid.toBase64UrlString()).with(csrf()).with(user("tata").roles("ADMIN")))
             .andExpect(status().isNoContent());
         assertThat(repo.findByCredentialId(cid)).isNull();

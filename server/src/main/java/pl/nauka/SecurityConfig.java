@@ -150,7 +150,7 @@ public class SecurityConfig {
     }
 
     /** WEBAUTHN_ORIGINS po przecinku; puste = https://rpId (a dla localhost także porty 8080 i 8090 po http). */
-    static Set<String> dozwolonePochodzenia(String rpId, String origins) {
+    public static Set<String> dozwolonePochodzenia(String rpId, String origins) {
         Set<String> s = new LinkedHashSet<>();
         if (origins != null) {
             for (String o : origins.split(",")) if (!o.isBlank()) s.add(o.trim().replaceAll("/+$", ""));

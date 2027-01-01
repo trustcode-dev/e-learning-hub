@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laboratorium kluczy — panel rodzica</title>
+<!-- R-117: logowanie odciskiem palca „pod szybką” — każdy bajt widoczny i sprawdzany na oczach użytkownika -->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#EEF5FC,#0F1B33);--card:light-dark(#fff,#1D2D52);--ink:light-dark(#1B2A4A,#EEF3FF);--soft:light-dark(#5A6B8C,#A9B7D6);--line:light-dark(#D5E3F2,#2D4170);
+  --a:light-dark(#C0392B,#FF8A80);--b:light-dark(#7B3FB5,#D1A4FF);--c:light-dark(#1F6FC0,#82B9FF);--d:light-dark(#1E8449,#7DDC9B);--grn:#2BA84A;--red:#E5383B}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:20px 14px}
+main{max-width:900px;margin:0 auto}
+a{color:var(--c)}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:19px;margin:0 0 8px}h3{font-size:16px;margin:16px 0 6px}
+.soft{color:var(--soft)}
+.card{background:var(--card);border-radius:14px;padding:16px;margin:0 0 14px;box-shadow:0 3px 0 var(--line)}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:9px 14px;background:#1F7AE0;color:#fff;cursor:pointer;margin:4px 6px 4px 0}
+button:disabled{opacity:.5;cursor:default}
+button.alt{background:var(--line);color:var(--ink)}
+select,input[type=text],input[type=number]{font:inherit;padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);max-width:100%}
+input[type=number]{width:90px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-top:1px solid var(--line);padding:6px;vertical-align:top;text-align:left}
+td code,pre,.hex{word-break:break-all}
+code,.hex{font:13px ui-monospace,monospace}
+pre{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10px;font:13px/1.4 ui-monospace,monospace;margin:6px 0}
+.hex{background:var(--bg);border-radius:10px;padding:10px;line-height:1.7}
+.hex .a{color:var(--a)}.hex .b{color:var(--b)}.hex .c{color:var(--c)}.hex .d{color:var(--d)}.hex .x{background:var(--red);color:#fff;border-radius:3px}
+.legend span{font-weight:700;margin-right:12px;font-size:14px}
+.ok{color:var(--grn);font-weight:700}.no{color:var(--red);font-weight:700}
+.verdict{font-weight:700;padding:12px;border-radius:10px;margin-top:10px;font-size:17px}
+.verdict.ok{background:color-mix(in srgb,var(--grn) 18%,transparent);color:inherit}.verdict.no{background:color-mix(in srgb,var(--red) 18%,transparent);color:inherit}
+.krok{border-left:4px solid var(--line);padding:2px 0 2px 12px;margin:14px 0}
+.krok.zrobiony{border-left-color:var(--grn)}
+.why{background:color-mix(in srgb,var(--c) 10%,transparent);border-radius:10px;padding:10px 12px;font-size:15px;margin:8px 0}
+.flows{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;font-size:14px}
+.flows div{background:var(--bg);border-radius:12px;padding:10px 6px}
+.flows b{display:block;font-size:26px}
+.atak{display:flex;gap:8px;align-items:flex-start;background:color-mix(in srgb,var(--red) 10%,transparent);border-radius:10px;padding:10px;margin:10px 0}
+.hide{display:none}
+.msg.err{color:var(--red);font-weight:700}
+@media (max-width:560px){.flows{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <p><a href="/admin/index.html#uczniowie">← Panel rodzica</a></p>
+  <h1>🧪 Laboratorium kluczy</h1>
+  <p class="soft">Logowanie odciskiem palca z przezroczystą pokrywą: widać każdy bajt, który idzie między telefonem, przeglądarką
+    i serwerem, a przeglądarka sprawdza podpis dokładnie tak jak serwer. Możesz też zagrać atakującego i zobaczyć, gdzie się wyłoży.</p>
+
+  <!-- 1. zasada na zabawkowych liczbach -->
+  <section class="card">
+    <h2>1. Zasada w 30 sekund</h2>
+    <div class="flows">
+      <div><b>📱</b>Telefon ma <strong>pieczątkę</strong> (klucz prywatny). Palec tylko otwiera szufladę, w której leży.</div>
+      <div><b>🌐</b>Przeglądarka dokleja, <strong>na jakiej stronie</strong> jesteś. Strona nie może tego zmienić.</div>
+      <div><b>🖥️</b>Serwer ma <strong>wzór odcisku pieczątki</strong> (klucz publiczny). Sprawdzi, ale nie podrobi.</div>
+    </div>
+    <h3>Zabawkowe RSA na małych liczbach</h3>
+    <p class="soft" style="margin-top:0">Klucz publiczny: <code>n = 33, e = 3</code>. Klucz prywatny (tylko w telefonie): <code>d = 7</code>.
+      Prawdziwe klucze mają setki cyfr, a passkeye zwykle używają krzywych eliptycznych — ale pomysł jest ten sam.</p>
+    <p>Wyzwanie od serwera: <input type="number" id="zWyz" min="2" max="32" value="4" aria-label="Wyzwanie (2–32)">
+      <button class="alt" id="zLos">🎲 losuj</button></p>
+    <table id="zabawka"></table>
+  </section>
+
+  <!-- 2. co serwer zapisał przy dodaniu klucza -->
+  <section class="card">
+    <h2>2. Twój klucz — co serwer zapisał przy dodaniu</h2>
+    <p class="soft" style="margin-top:0">Serwer trzyma tylko to, co widzisz niżej. Nie ma tu odcisku palca ani klucza prywatnego — serwer nigdy ich nie dostał.</p>
+    <p id="labBrak" class="msg err hide"></p>
+    <label>Klucz: <select id="labKlucz" aria-label="Wybierz klucz"><option value="">— wybierz —</option></select></label>
+    <div id="rej"></div>
+  </section>
+
+  <!-- 3. logowanie pod szybką -->
+  <section class="card">
+    <h2>3. Logowanie pod szybką</h2>
+    <p class="soft" style="margin-top:0">Prawdziwe logowanie Twoim kluczem, rozłożone na kroki. Sprawdzamy wszystko w przeglądarce, a na końcu możesz
+      wysłać wynik do serwera i zobaczyć, czy się z nami zgadza.</p>
+    <label class="atak"><input type="checkbox" id="atak">
+      <span><b>🦹 Tryb atakującego:</b> po podpisie podmień jeden bajt w danych przeglądarki (np. origin albo wyzwanie). Prawdziwy atakujący
+        po drodze mógłby zrobić dokładnie to.</span></label>
+
+    <div class="krok" id="k1"><b>Krok 1. Serwer losuje wyzwanie</b><br>
+      <button id="krok1">Poproś serwer o wyzwanie</button>
+      <div id="k1Wynik"></div></div>
+
+    <div class="krok" id="k2"><b>Krok 2. Telefon podpisuje</b><br>
+      <button id="krok2" disabled>👆 Dotknij czytnika</button> <span class="msg" id="k2Msg" aria-live="polite"></span>
+      <div id="k2Wynik"></div></div>
+
+    <div id="analiza"></div>
+
+    <div class="krok" id="k7"><b>Krok 7. Wyślij do serwera</b><br>
+      <button id="krok7" disabled>📤 Wyślij podpis na serwer</button>
+      <div id="serwerWynik" aria-live="polite"></div></div>
+  </section>
+
+  <!-- 4. fałszywa strona -->
+  <section class="card">
+    <h2>4. Dlaczego fałszywa strona nic nie wyłudzi</h2>
+    <p class="soft" style="margin-top:0">Podpisane dane zaczynają się od skrótu SHA-256 nazwy domeny (rpIdHash). Wpisz adres, który udaje panel:</p>
+    <p><input type="text" id="falsz" value="nauka-seb-duckdns.org.oszust.pl" style="width:340px" aria-label="Domena oszusta">
+      <button id="falszLicz">Policz skrót</button></p>
+    <div id="falszWynik"></div>
+  </section>
+</main>
+
+<script type="module">
+import { csrf } from "/apps/wspolne/api.js";
+import { obslugiwane, zB64u, doB64u } from "/apps/wspolne/klucze.js";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const hex = u => Array.from(u, b => b.toString(16).padStart(2, "0")).join("");
+const hexSp = u => Array.from(u, b => b.toString(16).padStart(2, "0")).join(" ");
+const tak = (ok, t) => `<span class="${ok ? "ok" : "no"}">${ok ? "✅" : "❌"} ${esc(t)}</span>`;
+const sha256 = async data => new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+const enc = new TextEncoder(), dec = new TextDecoder();
+const zgodne = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+/* ---------- 1. zabawka: RSA na małych liczbach ---------- */
+const potega = (b, e, m) => { let r = 1; for (let i = 0; i < e; i++) r = (r * b) % m; return r; };
+function zabawka() {
+  const w = Math.max(2, Math.min(32, parseInt($("zWyz").value, 10) || 4));
+  const p = potega(w, 7, 33), s = potega(p, 3, 33);
+  $("zabawka").innerHTML = `<tr><th>kto</th><th>rachunek</th><th>wynik</th></tr>
+    <tr><td>🖥️ serwer</td><td>losuje wyzwanie</td><td><b>${w}</b></td></tr>
+    <tr><td>📱 telefon</td><td>podpis = ${w}<sup>7</sup> mod 33 = ${w ** 7} mod 33</td><td><b>${p}</b></td></tr>
+    <tr><td>🖥️ serwer</td><td>sprawdza: ${p}<sup>3</sup> mod 33 = ${p ** 3} mod 33</td><td><b>${s}</b> ${tak(s === w, s === w ? "= wyzwanie, podpis prawdziwy" : "≠ wyzwanie")}</td></tr>
+    <tr><td>🦹 oszust</td><td>nie zna d = 7, zgaduje podpis ${(p + 5) % 33} → ${(p + 5) % 33}<sup>3</sup> mod 33</td><td><b>${potega((p + 5) % 33, 3, 33)}</b> ${tak(false, "nie pasuje")}</td></tr>`;
+}
+$("zWyz").oninput = zabawka;
+$("zLos").onclick = () => { $("zWyz").value = String(2 + Math.floor(Math.random() * 31)); zabawka(); };
+zabawka();
+
+/* ---------- narzędzia: CBOR, authenticatorData, COSE, DER ---------- */
+/** Minimalny dekoder CBOR (RFC 8949): liczby, bajty, tekst, tablice, mapy, true/false/null. */
+function cbor(bytes) {
+  let i = 0;
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  function dlugosc(info) {
+    if (info < 24) return info;
+    if (info === 24) return bytes[i++];
+    if (info === 25) { const v = dv.getUint16(i); i += 2; return v; }
+    if (info === 26) { const v = dv.getUint32(i); i += 4; return v; }
+    if (info === 27) { const v = Number(dv.getBigUint64(i)); i += 8; return v; }
+    throw new Error("CBOR: nieobsługiwana długość");
+  }
+  function czytaj() {
+    const b = bytes[i++], typ = b >> 5, info = b & 31;
+    if (typ === 7) { if (info === 20) return false; if (info === 21) return true; if (info === 22) return null; throw new Error("CBOR: typ prosty " + info); }
+    const n = dlugosc(info);
+    switch (typ) {
+      case 0: return n;
+      case 1: return -1 - n;
+      case 2: { const v = bytes.slice(i, i + n); i += n; return v; }
+      case 3: { const v = dec.decode(bytes.slice(i, i + n)); i += n; return v; }
+      case 4: { const a = []; for (let k = 0; k < n; k++) a.push(czytaj()); return a; }
+      case 5: { const m = new Map(); for (let k = 0; k < n; k++) { const key = czytaj(); m.set(key, czytaj()); } return m; }
+      default: throw new Error("CBOR: typ " + typ);
+    }
+  }
+  const wynik = czytaj();
+  return { wynik, zuzyte: i };
+}
+
+const FLAGI = [
+  [0, "UP", "użytkownik obecny", "ktoś fizycznie potwierdził (dotknął)"],
+  [2, "UV", "użytkownik zweryfikowany", "urządzenie sprawdziło palec, twarz albo PIN"],
+  [3, "BE", "kopia możliwa", "klucz da się synchronizować (np. Google, iCloud)"],
+  [4, "BS", "kopia istnieje", "klucz jest teraz zsynchronizowany w chmurze"],
+  [6, "AT", "dane klucza", "w środku jest nowy klucz publiczny (tylko przy dodaniu)"],
+  [7, "ED", "rozszerzenia", "dołączone dodatkowe dane rozszerzeń"],
+];
+
+/** Rozbiór authenticatorData (WebAuthn §6.1). */
+function authData(u) {
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength);
+  const d = { rpIdHash: u.slice(0, 32), flagi: u[32], licznik: dv.getUint32(33), dlugosc: u.length };
+  if (d.flagi & 0x40) {
+    d.aaguid = u.slice(37, 53);
+    const len = dv.getUint16(53);
+    d.credId = u.slice(55, 55 + len);
+    const c = cbor(u.slice(55 + len));
+    d.cose = c.wynik; d.coseBajty = u.slice(55 + len, 55 + len + c.zuzyte);
+  }
+  return d;
+}
+
+function tabelaFlag(f) {
+  return `<table><tr><th>bit</th><th>flaga</th><th>stan</th><th>co znaczy</th></tr>${FLAGI.map(([bit, n, krotko, opis]) =>
+    `<tr><td>${bit}</td><td><code>${n}</code> ${krotko}</td><td>${(f >> bit) & 1 ? "<b>1</b>" : "0"}</td><td class="soft">${opis}</td></tr>`).join("")}</table>
+    <p class="soft">Bajt flag: <code>0x${f.toString(16).padStart(2, "0")}</code> = <code>${f.toString(2).padStart(8, "0")}</code> (bit 0 z prawej)</p>`;
+}
+
+const ALG = { "-7": "ES256 (ECDSA P-256 + SHA-256)", "-8": "EdDSA (Ed25519)", "-257": "RS256 (RSA PKCS#1 + SHA-256)" };
+const COSE_NAZWY = { 1: "kty (typ klucza)", 3: "alg (algorytm)", "-1": "crv / n", "-2": "x / e", "-3": "y" };
+
+/** Klucz COSE → JWK (do WebCrypto). */
+function doJwk(m) {
+  const kty = m.get(1), alg = m.get(3);
+  if (kty === 2) return { jwk: { kty: "EC", crv: "P-256", x: doB64u(m.get(-2).buffer.slice(0)), y: doB64u(m.get(-3).buffer.slice(0)) }, alg };
+  if (kty === 3) return { jwk: { kty: "RSA", n: doB64u(m.get(-1).buffer.slice(0)), e: doB64u(m.get(-2).buffer.slice(0)), alg: "RS256" }, alg };
+  if (kty === 1) return { jwk: { kty: "OKP", crv: "Ed25519", x: doB64u(m.get(-2).buffer.slice(0)) }, alg };
+  throw new Error("nieznany typ klucza " + kty);
+}
+
+function tabelaCose(m) {
+  const wart = v => v instanceof Uint8Array ? `<code>${hex(v)}</code> <span class="soft">(${v.length} B)</span>` : `<code>${esc(v)}</code>`;
+  return `<table><tr><th>klucz COSE</th><th>znaczenie</th><th>wartość</th></tr>${[...m.entries()].map(([k, v]) =>
+    `<tr><td><code>${k}</code></td><td>${COSE_NAZWY[k] || ""}</td><td>${wart(v)}${k === 3 ? " — " + esc(ALG[v] || "?") : ""}${k === 1 ? " — " + ({ 1: "OKP", 2: "EC2 (krzywa eliptyczna)", 3: "RSA" }[v] || "?") : ""}</td></tr>`).join("")}</table>`;
+}
+
+/** Podpis ECDSA w DER (SEQUENCE { INTEGER r, INTEGER s }) → surowe r‖s po 32 bajty (dla WebCrypto). */
+function derNaRaw(der) {
+  let i = 2;
+  if (der[1] & 0x80) i = 2 + (der[1] & 0x7f);
+  const czytajInt = () => {
+    if (der[i++] !== 0x02) throw new Error("DER: oczekiwano INTEGER");
+    const len = der[i++]; let v = der.slice(i, i + len); i += len;
+    while (v.length > 32 && v[0] === 0) v = v.slice(1);
+    const out = new Uint8Array(32); out.set(v, 32 - v.length); return out;
+  };
+  const r = czytajInt(), s = czytajInt();
+  const raw = new Uint8Array(64); raw.set(r); raw.set(s, 32);
+  return { r, s, raw };
+}
+
+async function sprawdzPodpis(cose, dane, podpis) {
+  const { jwk, alg } = doJwk(cose);
+  if (alg === -7) {
+    const k = await crypto.subtle.importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    return crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, k, derNaRaw(podpis).raw, dane);
+  }
+  if (alg === -257) {
+    const k = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    return crypto.subtle.verify("RSASSA-PKCS1-v1_5", k, podpis, dane);
+  }
+  if (alg === -8) {
+    const k = await crypto.subtle.importKey("jwk", jwk, { name: "Ed25519" }, false, ["verify"]);
+    return crypto.subtle.verify("Ed25519", k, podpis, dane);
+  }
+  throw new Error("algorytm " + alg + " nieobsługiwany w laboratorium");
+}
+
+/* ---------- 2. klucz zapisany na serwerze ---------- */
+let lab = null;   // { rpId, dozwolonePochodzenia, klucz }
+async function api(path) {
+  const r = await fetch(path, { credentials: "same-origin", headers: { Accept: "application/json" } });
+  if (r.redirected && r.url.includes("/login")) { location.href = "/login"; throw new Error("zaloguj się"); }
+  if (!r.ok) throw new Error("błąd " + r.status);
+  return r.json();
+}
+
+async function wczytajListe() {
+  const lista = await api("/api/klucze");
+  if (!lista.length) { $("labBrak").textContent = "Nie masz jeszcze klucza. Dodaj go w panelu: Uczniowie → 🔐 Logowanie bez hasła."; $("labBrak").classList.remove("hide"); }
+  for (const k of lista) $("labKlucz").insertAdjacentHTML("beforeend", `<option value="${esc(k.id)}">${esc(k.nazwa)}</option>`);
+  if (lista.length === 1) { $("labKlucz").value = lista[0].id; await pokazKlucz(lista[0].id); }
+}
+
+async function pokazKlucz(id) {
+  if (!id) { $("rej").innerHTML = ""; lab = null; return; }
+  lab = await api("/api/klucze/" + encodeURIComponent(id));
+  const k = lab.klucz, cose = cbor(new Uint8Array(zB64u(k.kluczPubliczny))).wynik;
+  let h = `<h3>Klucz publiczny (COSE, ${zB64u(k.kluczPubliczny).byteLength} bajtów)</h3>
+    <p class="soft" style="margin-top:0">To jest cały „wzór pieczątki”. Współrzędne x i y to punkt na krzywej eliptycznej P-256 — z nich nie da się odtworzyć klucza prywatnego.</p>
+    ${tabelaCose(cose)}
+    <p>Licznik podpisów zapisany na serwerze: <b>${k.licznik}</b>${k.licznik === 0 ? ' <span class="soft">(klucze synchronizowane zwykle zawsze wysyłają 0)</span>' : ""}.
+      Kopia w chmurze: <b>${k.kopia ? "tak ☁️" : "nie 📱"}</b>.</p>`;
+  if (k.clientDataJSON) {
+    const cd = JSON.parse(dec.decode(zB64u(k.clientDataJSON)));
+    h += `<h3>Dane przeglądarki z dodania klucza (clientDataJSON)</h3><pre>${esc(JSON.stringify(cd, null, 2))}</pre>
+      <p>${tak(cd.type === "webauthn.create", "type = webauthn.create (dodanie klucza)")}<br>
+      ${tak(lab.dozwolonePochodzenia.includes(cd.origin), "origin " + cd.origin + " jest na liście serwera")}</p>`;
+  }
+  if (k.atestacja) {
+    const att = cbor(new Uint8Array(zB64u(k.atestacja))).wynik;
+    const ad = authData(att.get("authData"));
+    const oczek = await sha256(enc.encode(lab.rpId));
+    h += `<h3>Atestacja (attestationObject, CBOR)</h3>
+      <p>Format: <code>${esc(att.get("fmt"))}</code>${att.get("fmt") === "none" ? ' <span class="soft">— urządzenie nie przedstawiło certyfikatu producenta; panelowi to nie przeszkadza</span>' : ""}</p>
+      <p id="rejRpHash">rpIdHash: <code>${hex(ad.rpIdHash)}</code><br>SHA-256("${esc(lab.rpId)}"): <code>${hex(oczek)}</code><br>
+      ${tak(zgodne(ad.rpIdHash, oczek), "klucz przypięty do domeny " + lab.rpId)}</p>
+      ${tabelaFlag(ad.flagi)}
+      ${ad.aaguid ? `<p>AAGUID (model urządzenia): <code>${hex(ad.aaguid)}</code>${ad.aaguid.every(b => b === 0) ? ' <span class="soft">(same zera — urządzenie się nie przedstawia)</span>' : ""}</p>
+      <p>${tak(ad.coseBajty && zgodne(ad.coseBajty, new Uint8Array(zB64u(k.kluczPubliczny))), "klucz publiczny w atestacji = klucz zapisany w bazie")}</p>` : ""}`;
+  }
+  $("rej").innerHTML = h;
+}
+$("labKlucz").onchange = e => pokazKlucz(e.currentTarget.value).catch(x => { $("rej").innerHTML = `<p class="msg err">${esc(x.message)}</p>`; });
+
+/* ---------- 3. logowanie pod szybką ---------- */
+let opcje = null, wynik = null;   // wynik = gotowe ciało POST /login/webauthn (po ewentualnej „ingerencji”)
+
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", credentials: "same-origin",
+    headers: { Accept: "application/json", "Content-Type": "application/json", "X-XSRF-TOKEN": csrf() },
+    body: body === undefined ? undefined : JSON.stringify(body) });
+  let data = null; try { data = await r.json(); } catch (e) { /* bez treści */ }
+  return { status: r.status, data };
+}
+
+$("krok1").onclick = async () => {
+  const r = await post("/webauthn/authenticate/options");
+  if (r.status !== 200) { $("k1Wynik").innerHTML = `<p class="msg err">Serwer odpowiedział ${r.status}</p>`; return; }
+  opcje = r.data;
+  $("k1Wynik").innerHTML = `<pre>POST /webauthn/authenticate/options → 200\n${esc(JSON.stringify(opcje, null, 2))}</pre>
+    <div class="why">🎲 <b>challenge</b> to ${zB64u(opcje.challenge).byteLength} losowych bajtów, zapamiętanych w Twojej sesji na serwerze.
+      Następne logowanie dostanie inne — podsłuchany podpis nie przyda się drugi raz. <b>rpId</b> mówi przeglądarce, dla jakiej domeny szukać klucza.</div>`;
+  $("k1").classList.add("zrobiony"); $("krok2").disabled = false;
+  $("k2Wynik").innerHTML = ""; $("analiza").innerHTML = ""; $("serwerWynik").innerHTML = ""; $("krok7").disabled = true;
+};
+
+$("krok2").onclick = async () => {
+  $("k2Msg").textContent = "Potwierdź na urządzeniu…"; $("k2Msg").className = "msg";
+  let cred;
+  try {
+    cred = /** @type {PublicKeyCredential} */ (await navigator.credentials.get({ publicKey: { ...opcje, challenge: zB64u(opcje.challenge),
+      allowCredentials: (opcje.allowCredentials || []).map(c => ({ ...c, id: zB64u(c.id) })) } }));
+  } catch (e) { $("k2Msg").textContent = "Anulowane albo błąd: " + e.name; $("k2Msg").className = "msg err"; return; }
+  $("k2Msg").textContent = "";
+  $("krok2").disabled = true;   // wyzwanie jest jednorazowe: po podpisie trzeba poprosić o nowe
+  const resp = cred.response;
+  const ad = new Uint8Array(resp.authenticatorData), cdj = new Uint8Array(resp.clientDataJSON);
+  const podpis = new Uint8Array(resp.signature), uh = resp.userHandle ? new Uint8Array(resp.userHandle) : null;
+  $("k2Wynik").innerHTML = `<table>
+    <tr><td>identyfikator klucza</td><td><code>${esc(cred.id)}</code></td></tr>
+    <tr><td>authenticatorData</td><td>${ad.length} bajtów — dane od urządzenia</td></tr>
+    <tr><td>clientDataJSON</td><td>${cdj.length} bajtów — dane od przeglądarki</td></tr>
+    <tr><td>signature</td><td>${podpis.length} bajtów — podpis kluczem prywatnym</td></tr>
+    <tr><td>userHandle</td><td>${uh ? `<code>${doB64u(uh.buffer)}</code> — kim jesteś dla serwera (losowy identyfikator, nie login)` : "—"}</td></tr></table>
+    <div class="why">👆 Palec sprawdził układ w telefonie i odblokował klucz. Do przeglądarki wróciły tylko trzy ciągi bajtów niżej — bez odcisku i bez klucza prywatnego.</div>`;
+  $("k2").classList.add("zrobiony");
+  if (!lab || lab.klucz.id !== cred.id) {   // sam wybierz klucz, którym właśnie się podpisałeś
+    try { $("labKlucz").value = cred.id; await pokazKlucz(cred.id); } catch (e) { /* klucz spoza listy */ }
+  }
+
+  // 🦹 ingerencja po podpisie: podmiana jednego bajtu w clientDataJSON
+  const cdjWyslany = cdj.slice();
+  let zmieniony = -1;
+  if ($("atak").checked) {
+    const s = dec.decode(cdj), poz = s.indexOf('"origin":"') + 10;
+    zmieniony = poz > 9 ? poz + 8 : Math.floor(cdj.length / 2);
+    cdjWyslany[zmieniony] = cdjWyslany[zmieniony] === 0x78 ? 0x79 : 0x78;   // 'x' albo 'y'
+  }
+  wynik = { id: cred.id, rawId: doB64u(cred.rawId), type: cred.type,
+    response: { authenticatorData: doB64u(ad.buffer), clientDataJSON: doB64u(cdjWyslany.buffer), signature: doB64u(podpis.buffer), userHandle: uh ? doB64u(uh.buffer) : "" },
+    clientExtensionResults: cred.getClientExtensionResults(), authenticatorAttachment: cred.authenticatorAttachment };
+  await analizuj(cred.id, ad, cdjWyslany, podpis, zmieniony);
+  $("krok7").disabled = false;
+};
+
+async function analizuj(id, ad, cdj, podpis, zmieniony) {
+  let h = "";
+  // krok 3: dane przeglądarki
+  let cd = null, cdBlad = "";
+  try { cd = JSON.parse(dec.decode(cdj)); } catch (e) { cdBlad = e.message; }
+  const txt = dec.decode(cdj);
+  h += `<div class="krok zrobiony"><b>Krok 3. Dane przeglądarki (clientDataJSON)</b>
+    <pre>${zmieniony >= 0 ? esc(txt.slice(0, zmieniony)) + `<span style="background:var(--red);color:#fff">${esc(txt[zmieniony])}</span>` + esc(txt.slice(zmieniony + 1)) : esc(txt)}</pre>
+    ${cd ? `<p>${tak(cd.type === "webauthn.get", "type = webauthn.get (logowanie)")}<br>
+      ${tak(cd.challenge === opcje.challenge, "challenge = wyzwanie z kroku 1")}<br>
+      ${tak(!!lab && lab.dozwolonePochodzenia.includes(cd.origin), "origin " + cd.origin + (lab && lab.dozwolonePochodzenia.includes(cd.origin) ? " jest na liście serwera" : " — NIE ma go na liście serwera"))}</p>`
+      : `<p>${tak(false, "to już nie jest poprawny JSON: " + cdBlad)}</p>`}
+    <div class="why">🌐 Pole <b>origin</b> wpisuje przeglądarka, nie strona. Fałszywa strona nie podszyje się pod panel, bo jej prawdziwy adres trafi do podpisanych danych.</div></div>`;
+
+  // krok 4: dane urządzenia
+  const d = authData(ad);
+  const rpId = lab ? lab.rpId : location.hostname;
+  const oczek = await sha256(enc.encode(rpId));
+  h += `<div class="krok zrobiony"><b>Krok 4. Dane urządzenia (authenticatorData, ${ad.length} bajtów)</b>
+    <div class="hex"><span class="a">${hexSp(ad.slice(0, 32))}</span> <span class="b">${hexSp(ad.slice(32, 33))}</span> <span class="c">${hexSp(ad.slice(33, 37))}</span>${ad.length > 37 ? ` <span class="d">${hexSp(ad.slice(37))}</span>` : ""}</div>
+    <p class="legend"><span class="a" style="color:var(--a)">rpIdHash (32 B)</span><span style="color:var(--b)">flagi (1 B)</span><span style="color:var(--c)">licznik (4 B)</span>${ad.length > 37 ? '<span style="color:var(--d)">rozszerzenia</span>' : ""}</p>
+    <p>${tak(zgodne(d.rpIdHash, oczek), "rpIdHash = SHA-256(\"" + rpId + "\")")}<br>
+      ${tak(!!(d.flagi & 1), "UP: ktoś był przy urządzeniu")}<br>
+      ${tak(!!(d.flagi & 4), "UV: urządzenie sprawdziło palec / twarz / PIN")}<br>
+      Licznik: <b>${d.licznik}</b>${lab && lab.klucz.id === id ? ` (zapisany na serwerze: ${lab.klucz.licznik}) ` +
+        (d.licznik === 0 && lab.klucz.licznik === 0 ? '<span class="soft">— klucz nie liczy użyć (typowe dla synchronizowanych)</span>' : tak(d.licznik > lab.klucz.licznik, d.licznik > lab.klucz.licznik ? "rośnie, klucz nie jest kopią" : "nie rośnie — możliwy klon")) : ""}</p>
+    ${tabelaFlag(d.flagi)}</div>`;
+
+  // krok 5: co jest podpisane
+  const skrotCd = await sha256(cdj);
+  const dane = new Uint8Array(ad.length + 32); dane.set(ad); dane.set(skrotCd, ad.length);
+  h += `<div class="krok zrobiony"><b>Krok 5. Co dokładnie podpisał telefon (${dane.length} bajtów)</b>
+    <div class="hex"><span class="a">${hexSp(ad)}</span> <span class="c">${hexSp(skrotCd)}</span></div>
+    <p class="legend"><span style="color:var(--a)">authenticatorData</span><span style="color:var(--c)">SHA-256(clientDataJSON)</span></p>
+    <div class="why">✍️ Jeden podpis spina oba kawałki: to, co wie urządzenie (domena, flagi, licznik), i to, co wie przeglądarka (wyzwanie, adres strony).
+      Zmiana choćby jednego bajtu w którymkolwiek zmienia te ${dane.length} bajtów, a podpis przestaje pasować.</div></div>`;
+
+  // krok 6: sprawdzenie podpisu kluczem publicznym
+  let werdykt = "";
+  if (lab && lab.klucz.id === id) {
+    const cose = cbor(new Uint8Array(zB64u(lab.klucz.kluczPubliczny))).wynik;
+    let der = "";
+    if (cose.get(3) === -7) { const { r, s } = derNaRaw(podpis); der = `<p>Podpis ECDSA w DER (${podpis.length} B) → <code>r</code> = <code>${hex(r)}</code><br><code>s</code> = <code>${hex(s)}</code></p>`; }
+    let ok = false, blad = "";
+    try { ok = await sprawdzPodpis(cose, dane, podpis); } catch (e) { blad = e.message; }
+    werdykt = `${der}<div id="werdykt" class="verdict ${ok ? "ok" : "no"}">${ok ? "✅ Podpis się zgadza — ten sam rachunek zrobi serwer."
+      : "❌ Podpis się nie zgadza" + (blad ? ": " + esc(blad) : " — dane zmieniono po podpisie. Serwer też to odrzuci.")}</div>`;
+  } else {
+    werdykt = `<p class="soft">Wybierz w sekcji 2 klucz, którym się logujesz (${esc(id)}), żeby przeglądarka sprawdziła podpis jego kluczem publicznym.</p>`;
+  }
+  h += `<div class="krok zrobiony"><b>Krok 6. Sprawdzenie podpisu kluczem publicznym (WebCrypto w przeglądarce)</b>${werdykt}</div>`;
+  $("analiza").innerHTML = h;
+}
+
+$("krok7").onclick = async () => {
+  $("krok7").disabled = true;
+  const r = await post("/login/webauthn", wynik);
+  $("serwerWynik").innerHTML = `<pre>POST /login/webauthn → ${r.status}\n${esc(JSON.stringify(r.data, null, 2) || "")}</pre>` +
+    (r.status === 200 ? `<div class="verdict ok">✅ Serwer przyjął podpis: zrobił te same sprawdzenia (wyzwanie, origin, rpIdHash, flagi, licznik, podpis) i zalogował Cię na nowo.</div>`
+      : `<div class="verdict no">❌ Serwer odrzucił logowanie (${r.status}). Wyzwanie jest już zużyte — żeby spróbować znowu, zacznij od kroku 1.</div>`);
+  $("k7").classList.add("zrobiony");
+  if (r.status === 200 && lab) await pokazKlucz(lab.klucz.id);   // licznik i „ostatnio” po logowaniu
+};
+
+/* ---------- 4. fałszywa strona ---------- */
+$("falszLicz").onclick = async () => {
+  const f = $("falsz").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const prawdziwa = lab ? lab.rpId : location.hostname;
+  const a = await sha256(enc.encode(prawdziwa)), b = await sha256(enc.encode(f));
+  $("falszWynik").innerHTML = `<table><tr><td>Twój panel <code>${esc(prawdziwa)}</code></td><td><code>${hex(a)}</code></td></tr>
+    <tr><td>Oszust <code>${esc(f)}</code></td><td><code>${hex(b)}</code></td></tr></table>
+    <p>${tak(zgodne(a, b), zgodne(a, b) ? "to ta sama domena" : "skróty są zupełnie różne")}</p>
+    <div class="why">🦹 Klucz jest przypięty do <code>${esc(prawdziwa)}</code>. Na stronie oszusta przeglądarka nawet go nie zaproponuje, a gdyby coś podpisał,
+      serwer zobaczyłby inny rpIdHash i inny origin. Strona może wyglądać identycznie — liczy się adres, nie wygląd.</div>`;
+};
+
+if (!obslugiwane()) {
+  $("krok1").disabled = true;
+  $("k1Wynik").innerHTML = `<p class="msg err">Ta przeglądarka albo ten adres nie obsługuje kluczy — otwórz laboratorium przez HTTPS, pod domeną panelu.</p>`;
+}
+wczytajListe().catch(e => { $("labBrak").textContent = e.message; $("labBrak").classList.remove("hide"); });
+</script>
+</body>
+</html>
