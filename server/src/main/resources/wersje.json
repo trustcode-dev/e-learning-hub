@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.56.2",
+      "date": "2027-01-01",
+      "title": "Fiszki obracasz w obie strony",
+      "changes": [
+        "Stuknij odwróconą kartę, żeby wrócić do pytania — i znowu na odpowiedź"
+      ]
+    },
+    {
       "version": "1.56.1",
       "date": "2027-01-01",
       "title": "Fiszki jak prawdziwe",

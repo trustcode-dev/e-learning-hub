@@ -77,6 +77,8 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .strona pre{text-align:left}
 .fiszka.odlot-lewo{transition:transform .28s ease-in,opacity .28s;transform:rotateY(180deg) translateX(110%) rotate(8deg);opacity:0}
 .fiszka.odlot-prawo{transition:transform .28s ease-in,opacity .28s;transform:rotateY(180deg) translateX(-110%) rotate(-8deg);opacity:0}
+.fiszka.odlot-lewo:not(.odwrocona){transform:translateX(-110%) rotate(-8deg)}
+.fiszka.odlot-prawo:not(.odwrocona){transform:translateX(110%) rotate(8deg)}
 .fiszka.wjazd{animation:wjazd .3s ease-out}
 @keyframes wjazd{from{transform:translateY(24px) scale(.96);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.fiszka,.fiszka.odlot-lewo,.fiszka.odlot-prawo{transition:opacity .2s}.fiszka.wjazd{animation:none}}
@@ -193,12 +195,12 @@ button.zglos{background:none;box-shadow:none;color:var(--soft);font-size:15px;fo
           <div class="strona tyl" aria-hidden="true">
             <span class="etykieta">ODPOWIEDŹ</span><span class="rog" aria-hidden="true">💡</span>
             <div id="flashBack"></div>
-            <span class="podpowiedz">Przesuń: ← nie wiedziałem · wiedziałem →</span>
+            <span class="podpowiedz">Stuknij, żeby wrócić do pytania · przesuń: ← nie wiedziałem, wiedziałem →</span>
           </div>
         </div>
       </div>
       <div class="skroty hide" id="flashSkroty"></div>
-      <p class="muted flashtip" id="flashTip">Spacja odwraca kartę · klawisze 1, 2, 3 oceniają</p>
+      <p class="muted flashtip" id="flashTip">Stuknięcie albo spacja obraca kartę w obie strony · klawisze 1, 2, 3 oceniają</p>
       <div class="flashbtns hide" id="flashOceny">
         <button type="button" data-ocena="0">😕 Nie wiedziałem<small>wróci za chwilę</small></button>
         <button type="button" data-ocena="1">🤔 Prawie<small>wróci raz</small></button>
@@ -1290,6 +1292,7 @@ function pokazFiszke() {
     (cur.hint ? `<div class="wyj">${hintHtml(cur.hint)}</div>` : "");
   const c = $("flashCard");
   setTimeout(() => { if (G) G.przesuniete = false; }, 0);   // klik po przesunięciu palcem nie odwraca nowej karty
+  G.widziana = false;   // ocenić można dopiero po zobaczeniu odpowiedzi
   c.classList.remove("odwrocona", "odlot-lewo", "odlot-prawo", "wjazd");
   void c.offsetWidth;   // restart animacji wjazdu
   c.classList.add("wjazd");
@@ -1300,18 +1303,24 @@ function pokazFiszke() {
   c.focus();
 }
 
+/** Obrót karty w obie strony; po pierwszym zobaczeniu odpowiedzi przyciski oceny zostają (można wrócić do pytania i ocenić). */
 function odwrocFiszke() {
-  if (!cur || odwrocona()) return;
-  const c = $("flashCard");
-  c.classList.remove("wjazd"); c.classList.add("odwrocona"); c.setAttribute("aria-pressed", "true");
-  c.querySelector(".tyl").removeAttribute("aria-hidden"); c.querySelector(".przod").setAttribute("aria-hidden", "true");
-  $("flashTip").classList.add("hide"); $("flashOceny").classList.remove("hide");
-  pokazSkroty($("flashSkroty"), cur, [], true);
+  if (!cur || G.odlot) return;
+  const c = $("flashCard"), naTyl = !odwrocona();
+  c.classList.remove("wjazd");
+  c.classList.toggle("odwrocona", naTyl); c.setAttribute("aria-pressed", String(naTyl));
+  const ukryj = (el, tak) => tak ? el.setAttribute("aria-hidden", "true") : el.removeAttribute("aria-hidden");
+  ukryj(c.querySelector(".tyl"), !naTyl); ukryj(c.querySelector(".przod"), naTyl);
+  if (naTyl && !G.widziana) {
+    G.widziana = true;
+    $("flashTip").classList.add("hide"); $("flashOceny").classList.remove("hide");
+    pokazSkroty($("flashSkroty"), cur, [], true);
+  }
 }
 
 /** 0 = nie wiedziałem (wraca po 3 kartach), 1 = prawie (wraca raz, po 6 kartach), 2 = wiedziałem. Karta odlatuje w bok. */
 function ocenFiszke(ocena) {
-  if (!cur || !odwrocona() || G.odlot) return;
+  if (!cur || !G.widziana || G.odlot) return;
   const it = G.kolejka.shift();
   if (!G.pierwsza.has(it)) G.pierwsza.set(it, ocena);
   if (ocena === 0) {
@@ -1336,7 +1345,7 @@ $("flashCard").addEventListener("pointerup", e => {
   if (!dotyk) return;
   const dx = e.clientX - dotyk.x, dy = e.clientY - dotyk.y;
   dotyk = null;
-  if (odwrocona() && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) { G.przesuniete = true; ocenFiszke(dx > 0 ? 2 : 0); }
+  if (G && G.widziana && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) { G.przesuniete = true; ocenFiszke(dx > 0 ? 2 : 0); }
 });
 
 function koniecFiszek() {
@@ -1360,7 +1369,7 @@ $("flashCard").onclick = () => { if (G && G.przesuniete) { G.przesuniete = false
 $("flashOceny").onclick = e => { const b = e.target.closest("button[data-ocena]"); if (b) ocenFiszke(Number(b.dataset.ocena)); };
 document.addEventListener("keydown", e => {
   if (mode !== "fiszki" || !cur || $("flash").classList.contains("hide") || e.target.closest("dialog, input, textarea")) return;
-  if ((e.key === " " || e.key === "Enter") && !odwrocona()) { e.preventDefault(); odwrocFiszke(); }
+  if (e.key === " " || e.key === "Enter") { if (e.target.closest("#flashOceny")) return; e.preventDefault(); odwrocFiszke(); }
   else if (["1", "2", "3"].includes(e.key)) { e.preventDefault(); ocenFiszke(Number(e.key) - 1); }
 });
 
