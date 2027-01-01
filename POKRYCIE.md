@@ -1,8 +1,8 @@
 # Pokrycie testami
 
-Stan z 2027-01-01 18:58 UTC, commit `0e22520` na main.
+Stan z 2027-01-01 19:54 UTC, commit `4348027` na main.
 
-![wymagania z testami: 100/106 (94,3%)](https://img.shields.io/badge/wymagania%20z%20testami-100%2F106%20(94%2C3%25)-brightgreen) ![kod Java: 94,7%](https://img.shields.io/badge/kod%20Java-94%2C7%25-brightgreen) ![kod JavaScript: 95,9%](https://img.shields.io/badge/kod%20JavaScript-95%2C9%25-brightgreen) ![kod razem: 95,3%](https://img.shields.io/badge/kod%20razem-95%2C3%25-brightgreen)
+![wymagania z testami: 100/106 (94,3%)](https://img.shields.io/badge/wymagania%20z%20testami-100%2F106%20(94%2C3%25)-brightgreen) ![kod Java: 94,7%](https://img.shields.io/badge/kod%20Java-94%2C7%25-brightgreen) ![kod JavaScript: 96%](https://img.shields.io/badge/kod%20JavaScript-96%25-brightgreen) ![kod razem: 95,4%](https://img.shields.io/badge/kod%20razem-95%2C4%25-brightgreen)
 
 Cel: **100%** wymagań z testami i 100% kodu wykonanego w testach. Liczone automatycznie po każdej zmianie (GitHub Actions); wymaganie jest pokryte, gdy ma test, który przeszedł, z jego numerem w nazwie — `@DisplayName("[R-66] …")` w Javie, `test("[R-66] …")` w testach end-to-end. Liczą się wymagania wdrożone (status „zrobione” albo „w toku”, także gdy w historii jest „w toku”).
 
@@ -10,7 +10,7 @@ Cel: **100%** wymagań z testami i 100% kodu wykonanego w testach. Liczone autom
 |---|---|---|
 | Wymagania z testami | **100 z 106** (94,3%) | 🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ |
 | Kod Java (serwer, testy JUnit) — linie | 94,7% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ |
-| Kod JavaScript (aplikacje i panel, testy end-to-end) — linie | 95,9% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
+| Kod JavaScript (aplikacje i panel, testy end-to-end) — linie | 96% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
 
 <details open><summary><b>Wymagania wg obszaru</b></summary>
 
@@ -203,14 +203,14 @@ Cel: **100%** wymagań z testami i 100% kodu wykonanego w testach. Liczone autom
 | JS `server/src/main/resources/static/admin/tokeny.html` | 94,5% (52/55) | 67,6% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ |
 | JS `server/src/main/resources/static/admin/index.html` | 95,3% (383/402) | 78% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
 | JS `server/src/main/resources/static/admin/paczki.js` | 96,2% (152/158) | 79,9% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
-| JS `apps/podzielnosc/index.html` | 97,2% (282/290) | 84,3% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
-| JS `apps/wspolne/sync.js` | 97,2% (103/106) | 68,7% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
+| JS `apps/podzielnosc/index.html` | 97,2% (282/290) | 85,4% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
 | JS `server/src/main/resources/static/admin/sciezka.js` | 97,9% (46/47) | 67,9% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
-| JS `apps/cwicz/index.html` | 98% (785/801) | 79,2% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
+| JS `apps/cwicz/index.html` | 98% (791/807) | 79,3% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
+| JS `apps/wspolne/sync.js` | 98,1% (104/106) | 69,7% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
 | JS `server/src/main/resources/static/admin/formularz-celu.js` | 99,2% (132/133) | 87,4% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
 | JS `apps/angielski/index.html` | 99,7% (317/318) | 83,9% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
-| JS `apps/he-she-it/index.html` | 100% (222/222) | 84% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
-| JS `apps/tabliczka/index.html` | 100% (168/168) | 82,6% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
+| JS `apps/he-she-it/index.html` | 100% (222/222) | 84,6% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
+| JS `apps/tabliczka/index.html` | 100% (168/168) | 81,9% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
 | JS `apps/wspolne/api.js` | 100% (11/11) | 60% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
 | JS `apps/wspolne/motyw.js` | 100% (4/4) | 100% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
 | JS `apps/wspolne/pwa.js` | 100% (7/7) | 90% | 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 |
@@ -223,13 +223,13 @@ Cel: **100%** wymagań z testami i 100% kodu wykonanego w testach. Liczone autom
 | Plik | Linie |
 |---|---|
 | `apps/angielski/index.html` | 340 |
-| `apps/cwicz/index.html` | 185–186, 207, 210, 212–214, 302, 304, 462, 488, 925, 1038–1039, 1113–1114 |
+| `apps/cwicz/index.html` | 185–186, 207, 210, 212–214, 302, 304, 462, 488, 925, 1047–1048, 1122–1123 |
 | `apps/info/index.html` | 19, 26 |
 | `apps/podzielnosc/index.html` | 221, 253, 258–259, 318–320, 374 |
 | `apps/scratch/index.html` | 62, 68 |
 | `apps/wspolne/klucze.js` | 46–51, 65, 92 |
 | `apps/wspolne/skroty.js` | 340 |
-| `apps/wspolne/sync.js` | 78, 94–95 |
+| `apps/wspolne/sync.js` | 94–95 |
 | `index.html` | 73–89, 91–92, 123, 183–184, 190 |
 | `server/src/main/resources/static/admin/formularz-celu.js` | 287 |
 | `server/src/main/resources/static/admin/index.html` | 70, 115, 155, 161, 170, 335, 422, 559, 562–565, 574–576, 582, 604, 610, 624 |
