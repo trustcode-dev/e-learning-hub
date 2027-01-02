@@ -9,14 +9,14 @@ const opcje = {
   outputDir: OUT,
   reports: ["json-summary", "lcovonly", "console-summary", ["v8", { outputFile: "index.html" }]],
   // tylko nasz kod: aplikacje, panel rodzica, strona startowa; bez bibliotek z vendor/
-  entryFilter: e => /\/(apps\/|admin\/|index\.html|$)/.test(new URL(e.url).pathname) && !e.url.includes("/vendor/") && !e.url.includes("/obrazy/"),
+  entryFilter: e => /\/(apps\/|admin\/|format\/|index\.html|$)/.test(new URL(e.url).pathname) && !e.url.includes("/vendor/") && !e.url.includes("/obrazy/"),
   sourcePath: (p, info) => {
     const u = info && info.url ? new URL(info.url) : null;
     let f = u ? decodeURIComponent(u.pathname) : p;
     if (f.endsWith("/")) f += "index.html";
     f = f.replace(/^\//, "");
     if (u && u.protocol === "file:") f = f.replace(/^.*?(?=apps\/)/, "");   // aplikacja otwarta z pliku (R-16)
-    if (f.startsWith("admin/")) f = "server/src/main/resources/static/" + f;
+    if (/^(admin|format)\//.test(f)) f = "server/src/main/resources/static/" + f;
     return f;
   },
   cleanCache: false,

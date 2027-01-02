@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Format materiału — Nauka</title>
+<meta name="description" content="Jak przygotować paczkę pytań do aplikacji Nauka: pliki, pola, przykład, sprawdzanie paczki w przeglądarce.">
+<!-- R-120: publiczny opis formatu importu i eksportu (R-95, R-96, R-118). Strona celowo w jednym pliku i bez odwołań
+     na zewnątrz: można ją pobrać i wysłać komuś, kto nie ma dostępu do serwera. Kontrole w skrypcie powtarzają
+     Walidator.java, PaczkaService.czytaj i MagazynObrazow.sprawdz — zmiana reguły na serwerze = zmiana tutaj. -->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#EEF5FC,#0F1B33);--card:light-dark(#fff,#1D2D52);--ink:light-dark(#1B2A4A,#EEF3FF);--soft:light-dark(#52627F,#A9B7D6);--line:light-dark(#D5E3F2,#2D4170);--kod:light-dark(#F4F8FC,#14213F);--grn:light-dark(#1D7A35,#7BE096);--red:light-dark(#B3261E,#FF9C94);--zol:light-dark(#7A5200,#FFCB5C);--blu:#1769C8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,sans-serif;padding:24px 14px 60px}
+main{max-width:820px;margin:0 auto}
+h1{margin:0 0 6px;font-size:32px;line-height:1.15;text-wrap:balance}
+h2{margin:0 0 10px;font-size:22px}
+h3{margin:20px 0 6px;font-size:18px}
+p{margin:0 0 12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin:16px 0}
+.soft{color:var(--soft)}
+a{color:light-dark(#1769C8,#8FC2FF)}
+code,pre,textarea{font-family:ui-monospace,Consolas,monospace;font-size:14px}
+code{background:var(--kod);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+pre{background:var(--kod);border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto;line-height:1.5;margin:0 0 12px}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.tab{overflow-x:auto;margin:0 0 12px}
+table{border-collapse:collapse;width:100%;min-width:520px;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px 8px 0;border-bottom:1px solid var(--line)}
+button,.up{font:600 16px/1.2 system-ui,sans-serif;min-height:46px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--kod);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center}
+button.go,.up{background:var(--blu);border-color:var(--blu);color:#fff}
+.up input{position:absolute;opacity:0;width:1px;height:1px}
+button:focus-visible,.up:focus-within,input:focus-visible,select:focus-visible{outline:3px solid light-dark(#0b3d7a,#fff);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+.pola{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.pola label{font-weight:600;font-size:15px}
+.pola input,.pola select{display:block;width:100%;margin-top:4px;font:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;padding:8px 10px}
+.pola option{color:#1B2A4A;background:#fff}
+ol,ul{margin:0 0 12px;padding-left:22px}
+li{margin:4px 0}
+.wynik{border-radius:12px;padding:12px 14px;border:1px solid currentColor;margin:12px 0}
+.wynik ul{color:var(--ink);max-height:360px;overflow:auto;margin:8px 0 0}
+.ok{color:var(--grn)}.err{color:var(--red)}.warn{color:var(--zol)}
+td:first-child code{white-space:nowrap;overflow-wrap:normal}
+@media (max-width:640px){table{min-width:0}thead{display:none}tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}td{display:block;border:0;padding:2px 0}td:nth-child(2):not(:last-child){color:var(--soft);font-size:14px}td:nth-child(2):not(:last-child)::before{content:"Czy trzeba: "}pre{font-size:13px}pre code{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}}
+[hidden]{display:none!important}
+@media print{button,.up,.nodruk{display:none!important}body{background:#fff}section{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<h1>Format materiału do aplikacji Nauka</h1>
+<p>Chcesz przygotować pytania do nauki? Zrób <b>paczkę</b>, czyli plik <code>.zip</code> z pytaniami, i odeślij ją osobie, która dała Ci ten link. Ona wgra ją w swoim panelu. Ty nie potrzebujesz konta.</p>
+
+<section>
+<h2>Trzy kroki</h2>
+<ol>
+<li><b>Przygotuj</b> paczkę: z pomocą asystenta AI albo ręcznie, od przykładu.</li>
+<li><b>Sprawdź</b> ją na tej stronie. Zobaczysz te same błędy, które pokaże aplikacja.</li>
+<li><b>Odeślij</b> plik <code>.zip</code>.</li>
+</ol>
+<div class="row">
+<button class="go" id="pobierzPrzyklad">Pobierz przykładową paczkę</button>
+<button id="pobierzSchemat">Pobierz JSON Schema</button>
+<button id="pobierzStrone">Pobierz tę stronę</button>
+<button id="kopiujLink">Kopiuj link</button>
+</div>
+<p class="soft" id="msg" role="status"></p>
+</section>
+
+<section id="ai">
+<h2>Z pomocą asystenta AI</h2>
+<p>Uzupełnij pola, skopiuj polecenie i wklej je do asystenta, który umie tworzyć pliki. W poleceniu jest cały opis formatu.</p>
+<div class="pola">
+<label>Temat <input id="aiTemat" value="Planety Układu Słonecznego" maxlength="200"></label>
+<label>Dla kogo <input id="aiWiek" value="dziecko, 10 lat" maxlength="100"></label>
+<label>Liczba pytań <input id="aiIle" type="number" min="5" max="500" value="40"></label>
+</div>
+<div class="row"><button class="go" id="kopiujPolecenie">Kopiuj polecenie</button></div>
+<details><summary>Zobacz polecenie</summary><pre><code id="polecenie"></code></pre></details>
+<p class="soft">AI czasem się myli. Przeczytaj pytania przed wysłaniem.</p>
+</section>
+
+<section>
+<h2>Co jest w paczce</h2>
+<pre><code>paczka.zip
+  obszary.json               obszary i tematy, do których trafią zestawy
+  zestawy/&lt;id-zestawu&gt;.json  jeden plik = jeden zestaw pytań
+  obrazy/&lt;sha256&gt;.png        obrazki (niepotrzebne, gdy ich nie używasz)</code></pre>
+<p>Porządek jest taki: <b>obszar</b> (np. Przyroda) → <b>temat</b> (np. Planety) → <b>zestaw</b> (np. Planety skaliste) → <b>pytania</b>. W jednym zestawie najwygodniej mieć 10–20 pytań. Pliki tekstowe zapisz w UTF-8.</p>
+
+<h3>obszary.json</h3>
+<pre><code id="pokazObszary"></code></pre>
+<p><code>app</code> zostaw <code>cwicz</code>. Gdy temat ma trafić do obszaru, który już jest w aplikacji, zapytaj o jego <code>id</code> i nie dodawaj go na liście <code>obszary</code>.</p>
+
+<h3>zestawy/<span id="nazwaZestawu"></span>.json</h3>
+<pre><code id="pokazZestaw"></code></pre>
+
+<h3>Pola zestawu</h3>
+<div class="tab"><table>
+<thead><tr><th>Pole</th><th>Znaczenie</th></tr></thead>
+<tbody>
+<tr><td><code>format</code></td><td>Zawsze <code>1</code>.</td></tr>
+<tr><td><code>id</code></td><td>Taki sam jak nazwa pliku. Małe litery bez polskich znaków, cyfry i „-”, do 80 znaków.</td></tr>
+<tr><td><code>temat</code></td><td><code>id</code> tematu z <code>obszary.json</code> albo tematu, który już jest w aplikacji.</td></tr>
+<tr><td><code>nazwa</code></td><td>Nazwa widoczna dla ucznia.</td></tr>
+<tr><td><code>kolejnosc</code></td><td>Liczba, nieobowiązkowa. Mniejsza = wyżej na liście.</td></tr>
+<tr><td><code>pytania</code></td><td>Lista pytań, co najmniej jedno.</td></tr>
+</tbody></table></div>
+
+<h3>Pola pytania</h3>
+<div class="tab"><table>
+<thead><tr><th>Pole</th><th>Czy trzeba</th><th>Znaczenie</th></tr></thead>
+<tbody>
+<tr><td><code>id</code></td><td>tak</td><td>Stały identyfikator, np. <code>planety-skaliste-01</code>. Do niego przypięty jest postęp ucznia, więc przy poprawkach <b>nigdy go nie zmieniaj</b>.</td></tr>
+<tr><td><code>tresc</code></td><td>tak</td><td>Pytanie. Zwykły tekst, bez HTML. Lukę zapisz jako <code>___</code>.</td></tr>
+<tr><td><code>odpowiedzi</code></td><td>tak</td><td>Lista poprawnych odpowiedzi. Pierwsza jest wzorcowa, następne to inne dopuszczalne zapisy przy wpisywaniu, np. <code>["8", "osiem"]</code>.</td></tr>
+<tr><td><code>bledne</code></td><td>zalecane</td><td>Błędne odpowiedzi do wyboru z listy, najlepiej 3. Bez powtórzeń.</td></tr>
+<tr><td><code>wyjasnienie</code></td><td>zalecane</td><td>Jedno–dwa zdania: dlaczego tak jest. Uczeń widzi je przy nauce i po błędzie.</td></tr>
+<tr><td><code>trudnosc</code></td><td>zalecane</td><td>Liczba od 1 (bardzo łatwe) do 100 (bardzo trudne).</td></tr>
+<tr><td><code>wielokrotny</code></td><td>nie</td><td><code>true</code>: uczeń zaznacza <b>wszystkie</b> poprawne. Wtedy każda z <code>odpowiedzi</code> to osobna opcja: co najmniej 2 dobre i 1 błędna, razem najwyżej 8.</td></tr>
+<tr><td><code>kod</code></td><td>nie</td><td>Fragment programu: <code>{"jezyk": "java", "tekst": "int a = 1;"}</code>.</td></tr>
+<tr><td><code>odwrotne</code></td><td>nie</td><td>Pojawia się w eksporcie pytań „w drugą stronę”. W nowych paczkach pomiń.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="obrazki">
+<h2>Obrazki</h2>
+<p>Obrazek nazywa się tak, jak suma SHA-256 jego zawartości. Nie musisz jej liczyć: wybierz pliki, a strona przygotuje nazwy i znaczniki. Nic nie jest nigdzie wysyłane.</p>
+<div class="row"><label class="up">Wybierz obrazki<input type="file" id="obrazy" multiple accept=".png,.jpg,.jpeg,.gif,.webp,.svg"></label></div>
+<div id="obrazyWynik" aria-live="polite"></div>
+<p>Znacznik <code>[obraz sha256:….png]</code> wklej do <code>tresc</code> albo <code>wyjasnienie</code>, a plik włóż do <code>obrazy/</code>. Dozwolone: PNG, JPG, GIF, WEBP i SVG do 3 MB. SVG bez skryptów i bez odwołań do innych stron.</p>
+<p>Używaj własnych zdjęć albo takich z wolną licencją i podaj autora, jeśli licencja tego wymaga.</p>
+<p>Zegar narysuje sama aplikacja: <code>[zegar 3:15]</code> w treści pytania.</p>
+</section>
+
+<section id="sprawdz">
+<h2>Sprawdź paczkę</h2>
+<p>Plik zostaje na Twoim urządzeniu.</p>
+<div class="row"><label class="up">Wybierz paczkę (.zip)<input type="file" id="paczka" accept=".zip,application/zip"></label></div>
+<div id="wynik" aria-live="polite"></div>
+</section>
+
+<section>
+<h2>Dobre pytania</h2>
+<ul>
+<li>Jedno pytanie sprawdza jedną rzecz i ma jedną pewną odpowiedź.</li>
+<li>Błędne odpowiedzi są prawdopodobne i podobnej długości jak dobra. Inaczej długość ją zdradza.</li>
+<li>Wyjaśnienie uczy, a nie tylko powtarza odpowiedź.</li>
+<li>Identyfikatory zaczynaj od własnego przedrostka, np. <code>ania-planety</code>. Zestaw o tym samym <code>id</code> <b>zastąpi</b> ten, który już jest w aplikacji.</li>
+<li>Nie wpisuj nazwisk, adresów ani innych danych osób.</li>
+</ul>
+</section>
+
+<section>
+<h2>Nie chcesz robić plików JSON?</h2>
+<p>Wyślij zwykły tekst, jedno pytanie w wierszu. Osoba z dostępem do panelu wklei go jako nowy zestaw.</p>
+<pre><code>pytanie = odpowiedź / inny zapis | błędna 1, błędna 2, błędna 3 ; wyjaśnienie
+Ile planet ma Układ Słoneczny? = 8 / osiem | 7, 9, 10 ; Od 2006 roku Pluton jest planetą karłowatą.
+Które planety są skaliste? = Ziemia &amp; Mars | Jowisz, Saturn ; Zaznacz wszystkie dobre.</code></pre>
+<p>Dobre odpowiedzi rozdzielone „<code> &amp; </code>” trzeba zaznaczyć wszystkie. W odpowiedziach nie używaj znaków <code>/ | , ;</code>, bo rozdzielają pola.</p>
+</section>
+
+<section>
+<h2>Eksport</h2>
+<p>Paczka pobrana z aplikacji ma dokładnie ten sam układ, więc można ją poprawić i wgrać z powrotem.</p>
+<ul>
+<li>Zostaw wszystkie pytania zestawu. Pytanie, którego zabraknie w pliku, zostanie usunięte.</li>
+<li>Nie zmieniaj <code>id</code>. Dzięki temu uczeń nie traci postępu.</li>
+<li><code>raport.json</code> to dodatek z informacją, które pytania sprawiają kłopot. Import go pomija.</li>
+<li>W paczce nie ma wyników ani imion uczniów. Raport może zawierać komentarze ze zgłoszeń, więc przed wysłaniem go komuś przeczytaj je albo usuń ten plik.</li>
+</ul>
+<p>Limity jednej paczki: 10 MB na plik JSON, 300 MB po rozpakowaniu.</p>
+</section>
+<p class="soft">Wersja formatu: 1</p>
+</main>
+
+<script type="application/json" id="przyklad">
+{
+  "obszary": {
+    "format": 1,
+    "obszary": [{ "id": "przyroda-przyklad", "nazwa": "Przyroda (przykład)" }],
+    "tematy": [{ "id": "przyklad-planety", "obszar": "przyroda-przyklad", "nazwa": "Planety", "app": "cwicz" }]
+  },
+  "zestaw": {
+    "format": 1,
+    "id": "przyklad-planety-start",
+    "temat": "przyklad-planety",
+    "nazwa": "Planety na start",
+    "kolejnosc": 1000,
+    "pytania": [
+      {
+        "id": "przyklad-planety-start-01",
+        "tresc": "Ile planet ma Układ Słoneczny?",
+        "odpowiedzi": ["8", "osiem"],
+        "bledne": ["7", "9", "10"],
+        "wyjasnienie": "Od 2006 roku Pluton jest planetą karłowatą, więc zostało osiem planet.",
+        "trudnosc": 20
+      },
+      {
+        "id": "przyklad-planety-start-02",
+        "tresc": "[obraz sha256:@OBRAZ@.svg] Jaka planeta ma takie pierścienie?",
+        "odpowiedzi": ["Saturn"],
+        "bledne": ["Mars", "Wenus", "Ziemia"],
+        "wyjasnienie": "Pierścienie Saturna to głównie kawałki lodu i skał.",
+        "trudnosc": 15
+      },
+      {
+        "id": "przyklad-planety-start-03",
+        "tresc": "Które planety są skaliste?",
+        "odpowiedzi": ["Ziemia", "Mars"],
+        "bledne": ["Jowisz", "Saturn"],
+        "wielokrotny": true,
+        "wyjasnienie": "Skaliste są Merkury, Wenus, Ziemia i Mars. Jowisz i Saturn to gazowe olbrzymy.",
+        "trudnosc": 35
+      }
+    ]
+  }
+}
+</script>
+<script type="text/plain" id="przykladObraz"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><rect width="320" height="200" fill="#14213f"/><ellipse cx="160" cy="100" rx="130" ry="30" fill="none" stroke="#e8cf9a" stroke-width="12" transform="rotate(-15 160 100)"/><circle cx="160" cy="100" r="58" fill="#e0b060"/><path d="M34 134A130 30 -15 0 0 286 66" fill="none" stroke="#e8cf9a" stroke-width="12"/></svg></script>
+<script type="application/schema+json" id="schemat">
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Nauka: zestaw pytań (zestawy/<id>.json), format 1",
+  "type": "object",
+  "required": ["format", "id", "temat", "nazwa", "pytania"],
+  "properties": {
+    "format": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,79}$" },
+    "temat": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,79}$" },
+    "nazwa": { "type": "string", "pattern": "\\S" },
+    "kolejnosc": { "type": "integer" },
+    "pytania": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "tresc", "odpowiedzi"],
+        "properties": {
+          "id": { "type": "string", "pattern": "\\S", "maxLength": 1000 },
+          "tresc": { "type": "string", "pattern": "\\S" },
+          "odpowiedzi": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "\\S" } },
+          "bledne": { "type": "array", "items": { "type": "string", "pattern": "\\S" } },
+          "wyjasnienie": { "type": "string" },
+          "trudnosc": { "type": "integer", "minimum": 1, "maximum": 100 },
+          "wielokrotny": { "type": "boolean" },
+          "odwrotne": { "type": "boolean" },
+          "kod": {
+            "type": "object",
+            "required": ["jezyk", "tekst"],
+            "properties": {
+              "jezyk": { "type": "string", "pattern": "\\S" },
+              "tekst": { "type": "string", "pattern": "\\S" },
+              "kompiluj": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+</script>
+<script>
+"use strict";
+(() => {
+const $ = id => document.getElementById(id);
+const tekst = id => $(id).textContent.trim();
+const utf8 = s => new TextEncoder().encode(s);
+const MB = 1024 * 1024;
+
+/* ---------- SHA-256 (własne: crypto.subtle nie działa na stronie otwartej po zwykłym http w sieci domowej) ---------- */
+const K = (() => { const k = [], r = []; for (let n = 2; k.length < 64; n++) { let p = true; for (let d = 2; d * d <= n; d++) if (n % d === 0) { p = false; break; } if (!p) continue;
+  const f = x => ((x - Math.floor(x)) * 4294967296) >>> 0; if (r.length < 8) r.push(f(Math.sqrt(n))); k.push(f(Math.cbrt(n))); } return { k, r }; })();
+function sha256js(b) {
+  const len = b.length, m = new Uint8Array(((len + 8 >> 6) + 1) * 64), v = new DataView(m.buffer);
+  m.set(b); m[len] = 128; v.setUint32(m.length - 8, Math.floor(len / 536870912)); v.setUint32(m.length - 4, (len << 3) >>> 0);
+  const h = Uint32Array.from(K.r), w = new Uint32Array(64), rot = (x, n) => x >>> n | x << 32 - n;
+  for (let o = 0; o < m.length; o += 64) {
+    for (let i = 0; i < 64; i++) w[i] = i < 16 ? v.getUint32(o + i * 4) : w[i - 16] + w[i - 7] + (rot(w[i - 15], 7) ^ rot(w[i - 15], 18) ^ w[i - 15] >>> 3) + (rot(w[i - 2], 17) ^ rot(w[i - 2], 19) ^ w[i - 2] >>> 10);
+    let [a, c, d, e, f, g, i2, j] = h;
+    for (let i = 0; i < 64; i++) {
+      const t1 = j + (rot(f, 6) ^ rot(f, 11) ^ rot(f, 25)) + (f & g ^ ~f & i2) + K.k[i] + w[i] | 0, t2 = (rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + (a & c ^ a & d ^ c & d) | 0;
+      j = i2; i2 = g; g = f; f = e + t1 | 0; e = d; d = c; c = a; a = t1 + t2 | 0;
+    }
+    [a, c, d, e, f, g, i2, j].forEach((x, i) => { h[i] += x; });
+  }
+  return [...h].map(x => x.toString(16).padStart(8, "0")).join("");
+}
+async function sha256(b) {
+  if (globalThis.crypto && crypto.subtle) return [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map(x => x.toString(16).padStart(2, "0")).join("");
+  return sha256js(b);
+}
+
+/* ---------- zip: zapis bez kompresji, odczyt „stored” i „deflate” ---------- */
+const CRC = Array.from({ length: 256 }, (_, n) => { for (let i = 0; i < 8; i++) n = n & 1 ? 0xedb88320 ^ n >>> 1 : n >>> 1; return n >>> 0; });
+const crc32 = b => { let c = 0xffffffff; for (const x of b) c = CRC[(c ^ x) & 255] ^ c >>> 8; return (c ^ 0xffffffff) >>> 0; };
+function spakuj(pliki) {
+  const lok = [], cen = []; let off = 0;
+  for (const [nazwa, tresc] of Object.entries(pliki)) {
+    const n = utf8(nazwa), d = typeof tresc === "string" ? utf8(tresc) : tresc, crc = crc32(d);
+    const h = new DataView(new ArrayBuffer(30)), c = new DataView(new ArrayBuffer(46));
+    h.setUint32(0, 0x04034b50, true); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint32(42, off, true);
+    for (const [v, o] of [[h, 4], [c, 6]]) { v.setUint16(o, 20, true); v.setUint16(o + 2, 0x0800, true); v.setUint16(o + 8, 0x21, true); v.setUint32(o + 10, crc, true); v.setUint32(o + 14, d.length, true); v.setUint32(o + 18, d.length, true); v.setUint16(o + 22, n.length, true); }
+    lok.push(h.buffer, n, d); cen.push(c.buffer, n); off += 30 + n.length + d.length;
+  }
+  const k = new DataView(new ArrayBuffer(22)), ile = Object.keys(pliki).length, cd = cen.reduce((s, x) => s + (x.byteLength), 0);
+  k.setUint32(0, 0x06054b50, true); k.setUint16(8, ile, true); k.setUint16(10, ile, true); k.setUint32(12, cd, true); k.setUint32(16, off, true);
+  return new Blob([...lok, ...cen, k.buffer], { type: "application/zip" });
+}
+async function rozpakuj(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let e = b.length - 22;
+  while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error("To nie jest poprawny plik zip.");
+  const ile = v.getUint16(e + 10, true), out = []; let p = v.getUint32(e + 16, true), razem = 0;
+  for (let i = 0; i < ile; i++) {
+    if (v.getUint32(p, true) !== 0x02014b50) throw new Error("Plik zip jest uszkodzony.");
+    const met = v.getUint16(p + 10, true), crc = v.getUint32(p + 16, true), zl = v.getUint32(p + 20, true), roz = v.getUint32(p + 24, true), nl = v.getUint16(p + 28, true), lo = v.getUint32(p + 42, true);
+    const nazwa = new TextDecoder().decode(b.subarray(p + 46, p + 46 + nl)).replace(/\\/g, "/");
+    p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+    if (nazwa.endsWith("/")) continue;
+    razem += roz; if (razem > 300 * MB) throw new Error("Paczka po rozpakowaniu większa niż 300 MB.");
+    const od = lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true); let d = b.subarray(od, od + zl);
+    if (met === 8) d = new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    else if (met !== 0) throw new Error(nazwa + ": nieobsługiwana metoda kompresji. Spakuj plik zwykłym zipem.");
+    if (crc32(d) !== crc) throw new Error(nazwa + ": plik w paczce jest uszkodzony.");
+    out.push({ nazwa, d });
+  }
+  return out;
+}
+
+/* ---------- kontrole jak na serwerze ---------- */
+const ID = /^[a-z0-9][a-z0-9-]{0,79}$/, ID_NOWY = /^[a-z0-9][a-z0-9-]{2,119}$/;
+const SVG_ZLE = /<script|<foreignobject|\son[a-z]+\s*=|javascript:|<iframe|<embed|<object|(?:xlink:)?href\s*=\s*["']\s*(?!#|data:image\/)[^"']*["']/i;
+const puste = s => typeof s !== "string" || !s.trim();
+const norm = s => String(s).trim().replace(/\s+/g, " ");
+const zaczyna = (d, ...z) => z.every((x, i) => d[i] === x);
+const lista = x => Array.isArray(x) ? x : [];
+function zlyObraz(d, ext) {
+  if (!d.length) return "pusty plik";
+  if (d.length > 3 * MB) return "plik większy niż 3 MB";
+  if (ext === "svg") { const s = new TextDecoder().decode(d); if (!s.toLowerCase().includes("<svg")) return "to nie jest plik SVG"; const m = s.match(SVG_ZLE); return m ? "SVG zawiera niedozwolony element: " + m[0].trim() : null; }
+  const ok = { png: zaczyna(d, 0x89, 80, 78, 71), jpg: zaczyna(d, 0xff, 0xd8, 0xff), gif: zaczyna(d, 71, 73, 70, 56), webp: zaczyna(d, 82, 73, 70, 70) && zaczyna(d.subarray(8), 87, 69, 66, 80) }[ext];
+  return ok ? null : "to nie jest plik " + ext.toUpperCase();
+}
+function dlugosc(dobra, bledne) {
+  if (bledne.length < 2) return null;
+  const l = dobra.length, ds = bledne.map(x => String(x).length), max = Math.max(...ds), min = Math.min(...ds);
+  if (l > max * 1.6 && l - max >= 20) return "poprawna odpowiedź wyraźnie dłuższa od błędnych";
+  if (min > l * 1.6 && min - l >= 20) return "poprawna odpowiedź wyraźnie krótsza od błędnych";
+  return null;
+}
+/** @returns {Promise<{bledy: string[], ostrz: string[], info: string[], zestawy: number, pytania: number, obrazki: number}>} */
+async function sprawdz(bajty) {
+  const bledy = [], ostrz = [], info = [], obrazy = new Set(), zestawy = new Map(); let obszary = null;
+  for (const { nazwa, d } of await rozpakuj(bajty)) {
+    let m;
+    if ((m = nazwa.match(/(?:^|\/)obrazy\/([0-9a-f]{64})\.(png|jpg|gif|webp|svg)$/))) {
+      const zly = zlyObraz(d, m[2]);
+      if (await sha256(d) !== m[1]) bledy.push(nazwa + ": nazwa nie zgadza się z sumą SHA-256 pliku"); else if (zly) bledy.push(nazwa + ": " + zly); else obrazy.add(m[1] + "." + m[2]);
+    } else if (/(?:^|\/)obszary\.json$/.test(nazwa) || (m = nazwa.match(/(?:^|\/)zestawy\/([a-z0-9][a-z0-9-]*)\.json$/))) {
+      if (d.length > 10 * MB) { bledy.push(nazwa + ": plik większy niż 10 MB"); continue; }
+      let o; try { o = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(d)); if (!o || typeof o !== "object" || Array.isArray(o)) throw new Error("to nie jest obiekt { … }"); }
+      catch (e) { bledy.push(`${nazwa}: zły JSON albo kodowanie inne niż UTF-8 (${e.message})`); continue; }
+      if (!m) obszary = o;
+      else if (o.id !== m[1]) bledy.push(`${nazwa}: nazwa pliku inna niż id zestawu: ${o.id}`);
+      else if (zestawy.has(m[1])) bledy.push(m[1] + ": zestaw powtórzony w paczce");
+      else zestawy.set(m[1], o);
+    } else if (!/(?:^|\/)(raport\.json|\.DS_Store|__MACOSX\/.*)$/.test(nazwa)) info.push(nazwa + ": aplikacja pominie ten plik (zła nazwa albo miejsce)");
+  }
+  if (!zestawy.size && !obszary && !bledy.length) bledy.push("paczka nie zawiera zestawów");
+  const obs = new Set(lista(obszary && obszary.obszary).map(x => x && x.id)), tem = new Set();
+  for (const t of lista(obszary && obszary.tematy)) {
+    if (!t || !ID.test(t.id || "")) { bledy.push("obszary.json: zły identyfikator tematu: " + (t && t.id)); continue; }
+    if (puste(t.nazwa)) bledy.push(`obszary.json: temat ${t.id} bez nazwy`);
+    if (!obs.has(t.obszar)) info.push(`temat ${t.id}: obszaru „${t.obszar}” nie ma w paczce, więc musi już być w aplikacji`);
+    tem.add(t.id);
+  }
+  for (const o of lista(obszary && obszary.obszary)) if (!o || !ID.test(o.id || "") || puste(o.nazwa)) bledy.push("obszary.json: obszar musi mieć id (małe litery, cyfry, „-”) i nazwę");
+  const gdzie = new Map(); let pytania = 0;
+  for (const [zid, z] of zestawy) {
+    const B = (p, t) => bledy.push([zid, p, t].filter(Boolean).join(" · ")), O = (p, t) => ostrz.push([zid, p, t].filter(Boolean).join(" · "));
+    if (z.format !== 1) B("", "nieznana wersja formatu: " + z.format);
+    if (!ID.test(zid)) B("", "zły identyfikator zestawu (małe litery, cyfry, „-”, do 80 znaków)");
+    if (puste(z.nazwa)) B("", "brak nazwy zestawu");
+    if (puste(z.temat)) B("", "brak tematu"); else if (!tem.has(z.temat)) info.push(`zestaw ${zid}: tematu „${z.temat}” nie ma w paczce, więc musi już być w aplikacji`);
+    if (!lista(z.pytania).length) { B("", "zestaw bez pytań"); continue; }
+    const ids = new Set(); pytania += z.pytania.length;
+    z.pytania.forEach((p, nr) => {
+      if (!p || typeof p !== "object") { B("pytanie " + (nr + 1), "to nie jest obiekt { … }"); return; }
+      const pid = puste(p.id) ? "pytanie " + (nr + 1) : p.id;
+      if (puste(p.id) || p.id.length > 1000) B(pid, "brak identyfikatora pytania albo dłuższy niż 1000 znaków");
+      else if (ids.has(pid)) B(pid, "identyfikator pytania powtórzony w zestawie");
+      else { ids.add(pid); if (ID_NOWY.test(pid)) { if (gdzie.has(pid)) B(pid, "identyfikator pytania użyty też w zestawie " + gdzie.get(pid)); else gdzie.set(pid, zid); } }
+      if (puste(p.tresc)) B(pid, "puste pytanie");
+      for (const k of ["odpowiedzi", "bledne"]) if (p[k] != null && !Array.isArray(p[k])) B(pid, `pole „${k}” musi być listą: ["…"]`);
+      const odp = lista(p.odpowiedzi), zle = lista(p.bledne);
+      if (!odp.length || odp.some(x => puste(String(x ?? "")))) { B(pid, "brak odpowiedzi albo pusta odpowiedź"); return; }
+      const dobre = new Set(odp.map(norm)), byly = new Set();
+      for (const x of zle) { const n = norm(x ?? ""); if (!n) B(pid, "pusta błędna odpowiedź"); else if (dobre.has(n)) B(pid, "błędna odpowiedź równa poprawnej: " + n); else if (byly.has(n)) B(pid, "powtórzona błędna odpowiedź: " + n); byly.add(n); }
+      if (p.trudnosc != null && !(Number.isInteger(p.trudnosc) && p.trudnosc >= 1 && p.trudnosc <= 100)) B(pid, "trudność poza zakresem 1–100");
+      if (p.kod != null && (puste(p.kod.jezyk) || puste(p.kod.tekst))) B(pid, "kod bez języka albo bez tekstu");
+      if (p.wielokrotny === true) {
+        if (odp.length < 2) B(pid, "wielokrotny wybór: co najmniej 2 dobre odpowiedzi");
+        if (!zle.length) B(pid, "wielokrotny wybór: co najmniej 1 błędna odpowiedź");
+        if (odp.length + zle.length > 8) B(pid, "wielokrotny wybór: najwyżej 8 opcji razem");
+        if (dobre.size < odp.length) B(pid, "wielokrotny wybór: powtórzona dobra odpowiedź");
+        if (p.odwrotne === true) B(pid, "wielokrotny wybór nie może być pytaniem odwrotnym");
+      }
+      for (const t of [p.tresc, p.wyjasnienie]) for (const m of String(t ?? "").matchAll(/\[obraz (sha256:[^\]]*)\]/g)) {
+        const r = m[1].match(/^sha256:([0-9a-f]{64}\.(?:png|jpg|gif|webp|svg))$/);
+        if (!r) B(pid, "zły znacznik obrazka: " + m[0]); else if (!obrazy.has(r[1])) B(pid, "brak pliku obrazy/" + r[1]);
+      }
+      if (puste(p.wyjasnienie) && p.odwrotne !== true) O(pid, "brak wyjaśnienia");
+      if (p.trudnosc == null) O(pid, "brak oceny trudności");
+      const dl = dlugosc(String(odp[0]), zle); if (dl) O(pid, dl);
+    });
+  }
+  return { bledy, ostrz, info, zestawy: zestawy.size, pytania, obrazki: obrazy.size };
+}
+
+/* ---------- ekran ---------- */
+const el = (tag, klasa, t) => { const e = document.createElement(tag); if (klasa) e.className = klasa; if (t != null) e.textContent = t; return e; };
+const powiedz = t => { $("msg").textContent = t; };
+function pobierz(blob, nazwa) { const a = el("a"); a.href = URL.createObjectURL(blob); a.download = nazwa; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); }
+async function kopiuj(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) { /* http albo plik: stary sposób */ }
+  const a = el("textarea"); a.value = t; a.style.position = "fixed"; a.style.opacity = "0"; document.body.append(a); a.select(); const ok = document.execCommand("copy"); a.remove(); return ok;
+}
+async function przyklad() {
+  const svg = tekst("przykladObraz"), hex = await sha256(utf8(svg)), p = JSON.parse(tekst("przyklad").replace("@OBRAZ@", hex));
+  return { p, pliki: { "obszary.json": JSON.stringify(p.obszary, null, 2), [`zestawy/${p.zestaw.id}.json`]: JSON.stringify(p.zestaw, null, 2), [`obrazy/${hex}.svg`]: svg } };
+}
+function ramka(klasa, tytul, lista) {
+  const r = el("div", "wynik " + klasa); r.append(el("b", "", tytul));
+  if (lista && lista.length) { const u = el("ul"); lista.slice(0, 300).forEach(x => u.append(el("li", "", x))); if (lista.length > 300) u.append(el("li", "", `…i ${lista.length - 300} więcej`)); r.append(u); }
+  return r;
+}
+$("paczka").addEventListener("change", async e => {
+  const f = e.target.files[0], w = $("wynik"); e.target.value = ""; if (!f) return;
+  w.replaceChildren(el("p", "soft", "Sprawdzam…"));
+  try {
+    const r = await sprawdz(new Uint8Array(await f.arrayBuffer()));
+    w.replaceChildren(el("p", "", `${f.name}: zestawy ${r.zestawy}, pytania ${r.pytania}, obrazki ${r.obrazki}.`),
+      r.bledy.length ? ramka("err", `Do poprawienia: ${r.bledy.length}. Z tymi błędami aplikacja nie przyjmie paczki.`, r.bledy) : ramka("ok", "Paczka jest poprawna. Możesz ją wysłać."));
+    if (r.ostrz.length) w.append(ramka("warn", `Warto poprawić: ${r.ostrz.length}. To nie blokuje importu.`, r.ostrz));
+    if (r.info.length) w.append(ramka("soft", "Zwróć uwagę", r.info));
+  } catch (x) { w.replaceChildren(ramka("err", x instanceof RangeError ? "To nie jest poprawny plik zip." : x.message)); }
+});
+$("obrazy").addEventListener("change", async e => {
+  const w = $("obrazyWynik"); const pliki = [...e.target.files]; e.target.value = ""; w.replaceChildren();
+  for (const f of pliki) {
+    const ext = (f.name.split(".").pop() || "").toLowerCase().replace("jpeg", "jpg"), d = new Uint8Array(await f.arrayBuffer());
+    const zly = ["png", "jpg", "gif", "webp", "svg"].includes(ext) ? zlyObraz(d, ext) : "niedozwolony typ pliku";
+    if (zly) { w.append(ramka("err", f.name + ": " + zly)); continue; }
+    const nazwa = await sha256(d) + "." + ext, znacznik = `[obraz sha256:${nazwa}]`, r = el("div", "wynik"), row = el("div", "row"), a = el("button", "", "Pobierz z nową nazwą"), b = el("button", "", "Kopiuj znacznik");
+    a.onclick = () => pobierz(new Blob([d]), nazwa);
+    b.onclick = async () => { b.textContent = await kopiuj(znacznik) ? "Skopiowano" : "Zaznacz i skopiuj ręcznie"; };
+    row.append(a, b); r.append(el("b", "", f.name), el("br"), el("code", "", znacznik), row); w.append(r);
+  }
+});
+function polecenie() {
+  const ile = Math.min(500, Math.max(5, +$("aiIle").value || 40));
+  return `Przygotuj paczkę pytań do aplikacji do nauki.
+Temat: ${$("aiTemat").value.trim() || "…"}
+Dla kogo: ${$("aiWiek").value.trim() || "…"}
+Liczba pytań: około ${ile}, w zestawach po 10–20, od łatwych do trudnych.
+
+Wynik: plik .zip (UTF-8) o układzie:
+  obszary.json
+  zestawy/<id-zestawu>.json   (nazwa pliku = pole id)
+  obrazy/<sha256>.<ext>       (tylko gdy używasz obrazków)
+
+Wzór obszary.json:
+${JSON.stringify(wzor.obszary, null, 2)}
+
+Wzór zestawu:
+${JSON.stringify(wzor.zestaw, null, 2)}
+
+Zasady:
+- identyfikatory: małe litery bez polskich znaków, cyfry i „-”; unikalne, z własnym przedrostkiem zamiast „przyklad”; id pytania: <id-zestawu>-NN;
+- "odpowiedzi": poprawne; pierwsza wzorcowa, kolejne to inne dopuszczalne zapisy; "bledne": 3 prawdopodobne, bez powtórzeń, różne od poprawnej i podobnej długości;
+- "wielokrotny": true tylko, gdy trzeba zaznaczyć wszystkie z "odpowiedzi" (min. 2 dobre i 1 błędna, razem najwyżej 8); w innych pytaniach pomiń to pole;
+- "wyjasnienie": 1–2 proste zdania przy każdym pytaniu; "trudnosc": liczba 1–100;
+- zwykły tekst bez HTML i Markdown; luka w zdaniu: ___;
+- obrazek wstawiasz w "tresc" albo "wyjasnienie" jako [obraz sha256:<hex>.svg], gdzie <hex> to SHA-256 pliku obrazy/<hex>.svg; dozwolone svg, png, jpg, gif, webp do 3 MB; SVG bez skryptów i linków zewnętrznych; tylko własne albo na wolnej licencji;
+- sprawdź fakty i arytmetykę; nie zgaduj;
+- na końcu sprawdź skryptem: poprawny JSON, nazwy plików, unikalne id, sumy SHA-256, powtórzone odpowiedzi.`;
+}
+let wzor;
+const odswiez = () => { $("polecenie").textContent = polecenie(); };
+(async () => {
+  const { p } = await przyklad(); wzor = p;
+  $("pokazObszary").textContent = JSON.stringify(p.obszary, null, 2); $("pokazZestaw").textContent = JSON.stringify(p.zestaw, null, 2); $("nazwaZestawu").textContent = p.zestaw.id;
+  ["aiTemat", "aiWiek", "aiIle"].forEach(i => $(i).addEventListener("input", odswiez)); odswiez();
+  document.documentElement.dataset.gotowe = "1";
+})();
+$("kopiujPolecenie").onclick = async e => { e.currentTarget.textContent = "Kopiuję…"; $("kopiujPolecenie").textContent = await kopiuj(polecenie()) ? "Skopiowano polecenie" : "Nie udało się. Otwórz „Zobacz polecenie”"; setTimeout(() => { $("kopiujPolecenie").textContent = "Kopiuj polecenie"; }, 4000); };
+$("pobierzPrzyklad").onclick = async () => { pobierz(spakuj((await przyklad()).pliki), "przyklad-paczki.zip"); powiedz("Pobrano przyklad-paczki.zip. Zmień id, zanim wyślesz własną wersję."); };
+$("pobierzSchemat").onclick = () => { pobierz(new Blob([tekst("schemat")], { type: "application/json" }), "zestaw.schema.json"); powiedz("Pobrano zestaw.schema.json (schemat pliku zestawu)."); };
+const zPliku = location.protocol === "file:";
+$("pobierzStrone").hidden = $("kopiujLink").hidden = zPliku;
+$("pobierzStrone").onclick = async () => { try { const r = await fetch(location.pathname); if (!r.ok) throw 0; pobierz(new Blob([await r.text()], { type: "text/html" }), "format-materialu.html"); powiedz("Pobrano format-materialu.html. Ten plik działa bez internetu, możesz go wysłać."); } catch (e) { powiedz("Nie udało się pobrać strony. Zapisz ją z menu przeglądarki."); } };
+$("kopiujLink").onclick = async () => { powiedz(await kopiuj(location.origin + location.pathname) ? "Skopiowano link." : "Skopiuj adres z paska przeglądarki."); };
+globalThis.NaukaFormat = { sprawdz, sha256js, sha256 };   // dla testów (R-120)
+})();
+</script>
+</body>
+</html>

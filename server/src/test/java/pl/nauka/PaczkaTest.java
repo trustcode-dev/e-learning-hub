@@ -34,6 +34,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -109,6 +110,15 @@ class PaczkaTest {
                 .param("proba", String.valueOf(proba)).with(csrf()).with(user("rodzic").roles("ADMIN")))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         return mapper.readTree(body);
+    }
+
+    @Test
+    @DisplayName("[R-120] opis formatu jest publiczny pod /format i /format/")
+    void opisFormatuPubliczny() throws Exception {
+        for (String adres : List.of("/format", "/format/")) {
+            mvc.perform(get(adres)).andExpect(status().isOk()).andExpect(forwardedUrl("/format/index.html"));
+        }
+        mvc.perform(get("/format/index.html")).andExpect(status().isOk());
     }
 
     @Test

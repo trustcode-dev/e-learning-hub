@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "1.57.0",
+      "date": "2027-01-02",
+      "title": "Format materiału do wysłania",
+      "changes": [
+        "📐 Nowa strona z opisem formatu: wyślij link każdemu, kto ma przygotować pytania",
+        "Przykładowa paczka, gotowe polecenie dla AI i przygotowanie obrazków",
+        "Paczkę można sprawdzić na tej stronie przed wysłaniem, bez logowania"
+      ]
+    },
+    {
       "version": "1.56.2",
       "date": "2027-01-01",
       "title": "Fiszki obracasz w obie strony",
