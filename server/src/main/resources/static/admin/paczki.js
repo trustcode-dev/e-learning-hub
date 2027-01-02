@@ -273,7 +273,7 @@ function ImportPaczki({ poZmianie }) {
 
   return html`<section class="card" id="paczkaImport">
     <h2>📦 Import paczki materiału</h2>
-    <p class="soft" style="margin-top:0">Plik <code>.zip</code> z <code>obszary.json</code>, <code>zestawy/*.json</code> i <code>obrazy/</code> (format opisany w <code>material/README.md</code>).
+    <p class="soft" style="margin-top:0">Plik <code>.zip</code> z <code>obszary.json</code>, <code>zestawy/*.json</code> i <code>obrazy/</code> (<a href="/format/" target="_blank" rel="noopener">opis formatu</a>).
       Najpierw zobaczysz, co się zmieni — nic nie jest zapisywane, dopóki nie klikniesz „Zastosuj”. Pytania są rozpoznawane po identyfikatorze, więc poprawki nie zerują postępu.</p>
     <div class="row">
       <label class="up">${post != null ? `Wysyłanie… ${post}%` : plik ? "📂 Inna paczka" : "📂 Wybierz paczkę (.zip)"}
@@ -287,6 +287,30 @@ function ImportPaczki({ poZmianie }) {
       ${!moznaZastosowac(raport) && html`<span class="soft">${podsumuj(raport).bledy ? "Najpierw popraw błędy w paczce." : "Paczka nic nie zmienia."}</span>`}
     </div>`}
     ${msg && html`<div class=${"msg " + (msg.ok ? "ok" : "err")} id="paczkaMsg">${msg.t}</div>`}
+  </section>`;
+}
+
+/* ---------- opis formatu do wysłania (R-120) ---------- */
+function OpisFormatu() {
+  const [msg, setMsg] = useState("");
+  const adres = location.origin + "/format/";
+  async function wyslij() {
+    const dane = { title: "Format materiału — Nauka", text: "Opis, jak przygotować paczkę pytań", url: adres };
+    try {
+      if (navigator.share) { await navigator.share(dane); return; }
+      await navigator.clipboard.writeText(adres);
+      setMsg("Skopiowano link.");
+    } catch (x) { if (/** @type {Error} */ (x).name !== "AbortError") setMsg("Skopiuj link ręcznie: " + adres); }
+  }
+  return html`<section class="card" id="opisFormatu">
+    <h2>📐 Opis formatu do wysłania</h2>
+    <p class="soft" style="margin-top:0">Ktoś ma przygotować materiał? Wyślij mu link: znajdzie tam opis formatu, przykładową paczkę, gotowe polecenie dla AI
+      i sprawdzanie paczki. Nie musi się logować i nie widzi Twoich danych.</p>
+    <div class="row">
+      <button class="go" id="formatWyslij" onClick=${wyslij}>📤 Wyślij link</button>
+      <a id="formatOtworz" href="/format/" target="_blank" rel="noopener">Otwórz opis</a>
+    </div>
+    ${msg && html`<div class="msg ok" id="formatMsg" role="status">${msg}</div>`}
   </section>`;
 }
 
@@ -382,5 +406,5 @@ export function pokazPaczki(el, o) {
     const s = document.createElement("style"); s.id = "paczkiStyl"; s.textContent = STYL; document.head.appendChild(s);
   }
   const obszary = o.drzewo.map(a => ({ id: a.id, name: a.name }));
-  render(html`<${Eksport} drzewo=${o.drzewo} /><${ImportPaczki} poZmianie=${o.poZmianie} /><${Braki} obszary=${obszary} api=${o.api} />`, el);
+  render(html`<${Eksport} drzewo=${o.drzewo} /><${ImportPaczki} poZmianie=${o.poZmianie} /><${OpisFormatu} /><${Braki} obszary=${obszary} api=${o.api} />`, el);
 }

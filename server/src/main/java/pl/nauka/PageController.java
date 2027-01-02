@@ -19,6 +19,12 @@ public class PageController {
         return "forward:/login.html";
     }
 
+    /** R-120: publiczny opis formatu materiału — link do wysłania każdemu, kto ma przygotować paczkę. */
+    @GetMapping({"/format", "/format/"})
+    public String format() {
+        return "forward:/format/index.html";
+    }
+
     @GetMapping("/apps/{name:[a-z0-9-]+}/")
     public String app(@PathVariable String name) {
         return "forward:/apps/" + name + "/index.html";

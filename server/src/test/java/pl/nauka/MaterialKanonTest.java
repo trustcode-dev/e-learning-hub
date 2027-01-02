@@ -53,6 +53,22 @@ class MaterialKanonTest {
         assertThat(kompiluj("java", "public class Kwadrat extends Prostokat {}\nclass Prostokat {}")).isNull();
     }
 
+    @Test
+    @DisplayName("[R-120] przykład na stronie z opisem formatu przechodzi kontrole bez błędów i ostrzeżeń")
+    void przykladNaStronieFormatu() throws Exception {
+        String strona = Files.readString(Path.of("src", "main", "resources", "static", "format", "index.html"));
+        Matcher m = Pattern.compile("id=\"przyklad\">(.*?)</script>", Pattern.DOTALL).matcher(strona);
+        assertThat(m.find()).isTrue();
+        String hex = "0".repeat(64);
+        JsonNode p = MAPPER.readTree(m.group(1).replace("@OBRAZ@", hex));
+        Format.Obszary o = MAPPER.treeToValue(p.get("obszary"), Format.Obszary.class);
+        Format.Zestaw z = MAPPER.treeToValue(p.get("zestaw"), Format.Zestaw.class);
+        Walidator.Wynik w = Walidator.sprawdz(List.of(z), Set.of(o.tematy().get(0).id()), ref -> ref.equals(hex + ".svg"));
+        assertThat(w.bledy()).isEmpty();
+        assertThat(w.ostrzezenia()).isEmpty();
+        assertThat(strona).contains("Wersja formatu: " + Format.WERSJA);
+    }
+
     static void sprawdzKatalog(Path dir) throws IOException {
         Path zestawyDir = dir.resolve("zestawy");
         if (!Files.isDirectory(zestawyDir)) return;

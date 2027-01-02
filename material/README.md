@@ -4,6 +4,8 @@
 Do bazy na malince materiał trafia jako **paczka** (zip z tym samym układem) przez panel rodzica albo API (R-96).
 W plikach nigdy nie ma wyników ani postępu — te żyją tylko w bazie.
 
+Opis dla osób z zewnątrz, z przykładem i sprawdzaniem paczki: strona `/format/` (R-120).
+
 ```
 material/
   obszary.json              obszary i tematy (opcjonalnie — tylko nowe albo zmienione)

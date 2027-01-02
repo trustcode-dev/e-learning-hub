@@ -133,6 +133,7 @@ Wersja: **0.36** (2026-12-20) · implementacja E1: `apps/angielski/`, `apps/podz
 | [R-117](#r-117) | Rodzic, Materiał | Laboratorium kluczy („silnik pod szybką”) i materiał o passkeys / WebAuthn | POWINNA | E2 | zrobione |
 | [R-118](#r-118) | Uczeń, Materiał | Pytania wielokrotnego wyboru: „Zaznacz N odpowiedzi”, wszystko albo nic | POWINNA | E2 | zrobione |
 | [R-119](#r-119) | Uczeń | Fiszki: odwracanie kart i samoocena, bez wpływu na zaliczenie celu | POWINNA | E2 | zrobione |
+| [R-120](#r-120) | Rodzic, Materiał | Publiczny opis formatu importu i eksportu: link do wysłania, przykład, polecenie dla AI, sprawdzanie paczki | POWINNA | E2 | zrobione |
 
 ## Szczegóły
 
@@ -2197,6 +2198,32 @@ Historia:
 - 2027-01-01: zrobione w wersji 1.56.0: link „🃏 Fiszki” na karcie celu na ekranie startowym (cele w „Ćwicz”), seria do 20 kart (najpierw oznaczone „nie wiedziałem”, potem najsłabsze), odwracanie stuknięciem, spacją albo Enterem, ocena przyciskami albo klawiszami 1–3; „nie wiedziałem” wraca po 3 kartach, „prawie” raz po 6; znacznik „nie wiedziałem” w pamięci przeglądarki podnosi pytanie w powtórce nauki i znika po dobrej odpowiedzi w nauce; koniec: 😎 / 🤔 / 😕 z pierwszych ocen, lista do powtórki, „Ćwicz w nauce”. Wielokrotny wybór na tyle karty pokazuje wszystkie dobre; zgłoszenie pytania 🚩 działa też w fiszkach. Test `[R-119]` (e2e fiszki.spec.js).
 - 2027-01-01: po uwadze rodzica „słabo wizualnie, nie przypominają fiszek” — karta jak papierowa fiszka (kremowe tło z liniami i czerwonym marginesem, napis PYTANIE / ODPOWIEDŹ), odwracanie w 3D, stos kart pod spodem (ile zostało), po ocenie karta odlatuje w bok, przesunięcie palcem po odwróceniu: w prawo „wiedziałem”, w lewo „nie wiedziałem”; kolorowe przyciski oceny z opisem, co się stanie z kartą; bez animacji przy ustawieniu „ogranicz ruch” (wersja 1.56.1).
 - 2027-01-01: po uwadze rodzica „nie da się odwrócić ponownie” — stuknięcie i spacja obracają kartę w obie strony; po pierwszym zobaczeniu odpowiedzi ocena (przyciski, klawisze, przesunięcie) działa z obu stron karty (wersja 1.56.2). Po uwadze „tekst nachodzi” treść karty zaczyna się pod napisem PYTANIE / ODPOWIEDŹ; po uwadze, że z samej odpowiedzi nie wiadomo, o co było pytanie — na tyle karty krótkie przypomnienie pytania (bez rysunków, do 3 linijek) nad odpowiedzią.
+
+### R-120
+
+**Publiczny opis formatu materiału do wysłania**
+
+- Obszar: Rodzic (panel, zakładka „Materiał”), Materiał
+- Priorytet: POWINNA
+- Etap: E2
+- Status: zrobione
+- Zależy od: R-95, R-96, R-98, R-118
+
+Rodzic wysyła komukolwiek link, a ta osoba przygotowuje paczkę bez konta i bez dostępu do repozytorium. Strona `/format/`:
+
+- **opis:** układ paczki, pola zestawu i pytania, obrazki, zasady dobrych pytań, zapis tekstowy bez JSON, zasady dla paczek z eksportu,
+- **do pobrania:** przykładowa paczka i JSON Schema zestawu,
+- **polecenie dla AI:** temat, odbiorca i liczba pytań wpisane w gotowy tekst z całym opisem formatu,
+- **obrazki:** nazwa SHA-256 i znacznik liczone w przeglądarce,
+- **sprawdzanie paczki** w przeglądarce (plik nie opuszcza urządzenia): te same błędy i ostrzeżenia co podgląd importu; czego nie da się sprawdzić bez serwera (czy temat albo obszar już istnieje), jest opisane jako uwaga,
+- **jeden plik bez odwołań na zewnątrz:** „Pobierz tę stronę” daje plik, który działa bez serwera i internetu.
+
+Strona jest publiczna i nie pokazuje danych z bazy. Import dalej robi tylko rodzic, z podglądem. W panelu: karta „📐 Opis formatu do wysłania”.
+
+Zmiana reguł w `Walidator.java`, `PaczkaService` albo `MagazynObrazow` wymaga tej samej zmiany w skrypcie strony; pilnuje tego test e2e porównujący oba wyniki.
+
+Historia:
+- 2027-01-02: utworzone na prośbę rodzica („żebym mógł udostępnić ten format komukolwiek, a on przygotuje mi wsad”). Zrobione w wersji 1.57.0; testy `[R-120]` (PaczkaTest, MaterialKanonTest, e2e format.spec.js).
 
 ## Analizy
 
